@@ -2,6 +2,24 @@ import AppKit
 import SwiftUI
 import UserNotifications
 
+enum ReaderAppearance: String, CaseIterable, Identifiable {
+    case system, light, dark
+    var id:String { rawValue }
+    var title:String {
+        switch self { case .system: "跟随系统"; case .light: "浅色"; case .dark: "深色" }
+    }
+    var icon:String {
+        switch self { case .system: "circle.lefthalf.filled"; case .light: "sun.max"; case .dark: "moon.stars" }
+    }
+    var native:NSAppearance? {
+        switch self {
+        case .system: nil
+        case .light: NSAppearance(named:.aqua)
+        case .dark: NSAppearance(named:.darkAqua)
+        }
+    }
+}
+
 @MainActor
 final class Reader:ObservableObject {
     let files:Locations
@@ -12,10 +30,23 @@ final class Reader:ObservableObject {
     @Published var chosenDay:String?
     @Published var query = ""
     @Published var onlyUnread = false
-    @Published var story:Article?
+    @Published private(set) var story:Article?
+    // Keep the order fixed while reading, including when marking an unread item
+    // or removing a bookmark would otherwise remove it from the current list.
+    private(set) var queue = [Article]()
+    var position:Int? { story.flatMap { queue.firstIndex(of:$0) } }
     @Published var info = false
     @Published var searchFocus = 0
-    @Published var heroIndex = 0
+    @Published var signalFocus:String?
+    private let prefs: UserDefaults?
+    @Published var compact:Bool { didSet { prefs?.set(compact,forKey:"morning.compact") } }
+    @Published var collapsed:Bool { didSet { prefs?.set(collapsed,forKey:"morning.collapsed") } }
+    @Published var appearance:ReaderAppearance {
+        didSet {
+            prefs?.set(appearance.rawValue,forKey:"morning.appearance")
+            if !preview { NSApp?.appearance=appearance.native }
+        }
+    }
     @Published var toast:String?
     @Published var trouble:String?
     @Published var autoUpdate = false
@@ -33,6 +64,11 @@ final class Reader:ObservableObject {
     init(files: Locations = .shared, preview:Bool = false) {
         self.files=files
         self.preview=preview
+        let settings:UserDefaults? = !preview && files.base == Locations.shared.base ? .standard : nil
+        prefs=settings
+        compact=settings?.bool(forKey:"morning.compact") ?? false
+        collapsed=settings?.bool(forKey:"morning.collapsed") ?? false
+        appearance=ReaderAppearance(rawValue:settings?.string(forKey:"morning.appearance") ?? "") ?? .system
         sync()
         do { reading = try Reading.load(files.reading) }
         catch { readingError = true }
@@ -88,7 +124,6 @@ final class Reader:ObservableObject {
             self.library=library
             self.lastChange=try? files.history.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate
             trouble=nil
-            heroIndex=0
         } catch {
             trouble="暂时无法读取简报，请检查本机数据目录。"
         }
@@ -121,14 +156,27 @@ final class Reader:ObservableObject {
         }
     }
     func navigate(_ target:SectionID, day:String?=nil) {
-        story=nil;info=false;query="";onlyUnread=false;chosenDay=day
-        heroIndex=0;section=target
+        endReading();info=false;signalFocus=nil;query="";onlyUnread=false;chosenDay=day
+        section=target
         if target == .preferences {active()}
     }
     func search(_ text:String) {
-        story=nil;info=false;onlyUnread=false;query=text;searchFocus+=1
+        endReading();info=false;onlyUnread=false;query=text;searchFocus+=1
     }
-    func previewArticle(_ a:Article) {
+    func previewArticle(_ a:Article, among items:[Article]?=nil) {
+        let pool = items ?? articles
+        queue = pool.contains(a) ? pool : [a] + pool.filter { $0.id != a.id }
+        selectArticle(a)
+    }
+    func endReading() {
+        story=nil
+        queue=[]
+    }
+    func step(_ offset:Int) {
+        guard let i=position, queue.indices.contains(i+offset) else { return }
+        selectArticle(queue[i+offset])
+    }
+    func selectArticle(_ a:Article) {
         story=a
         if !reading.read.contains(a.id) {change{ $0.mark(a,read:true) }}
     }

@@ -1,59 +1,138 @@
 import SwiftUI
 
+struct NewsList:View {
+    let items:[Article]
+    var suggestions:[Suggestion]=[]
+    var pool:[Article]?=nil
+    var body:some View {
+        if !items.isEmpty {
+            LazyVStack(spacing:0) {
+                ForEach(items) { item in
+                    if item.id != items.first?.id { Color.rule.frame(height:0.7).padding(.horizontal,19) }
+                    NewsRow(article:item,reason:suggestions.first{$0.id==item.id}?.reason,pool:pool)
+                }
+            }.clipShape(RoundedRectangle(cornerRadius:14,style:.continuous)).panel()
+        }
+    }
+}
+
+struct FeedTitle:View {
+    @EnvironmentObject var model:Reader
+    let count:Int
+    var label:String {
+        if model.searching { return "全部匹配" }
+        if model.isFront { return "情报流" }
+        return model.section == .saved ? "最近收藏":"本期收录"
+    }
+    var body:some View {
+        HStack(spacing:9) {
+            Text(label).symbol(17.5,.bold).foregroundStyle(Color.ink)
+            Text("\(count)").symbol(12,.medium).foregroundStyle(Color.note).monospacedDigit()
+            Spacer()
+            Toggle("只看未读",isOn:$model.onlyUnread).toggleStyle(.switch).controlSize(.small).tint(Color.sea)
+                .symbol(12.5,.regular).foregroundStyle(Color.quiet)
+            Color.rule.frame(width:1,height:15).padding(.leading,5)
+            CircleTool(icon:model.compact ? "list.bullet.rectangle":"line.3.horizontal",
+                       name:model.compact ? "切换为舒适列表  ⇧⌘L":"切换为紧凑列表  ⇧⌘L",size:27){model.compact.toggle()}
+        }.frame(height:29)
+    }
+}
+
 struct Shelf: View {
     @EnvironmentObject var model: Reader
     let width:CGFloat
     var body:some View {
         let items=model.articles
         let front=model.isFront && !model.onlyUnread
-        let slides=front ? Array(items.prefix(max(1,model.issue?.selected.count ?? 0))) : []
-        let current=slides.isEmpty ? nil:slides[min(slides.count-1,model.heroIndex)].id
-        let rows=items.filter{$0.id != current}
-        let split=front && width>805 && model.issue != nil
-        VStack(alignment:.leading,spacing:21) {
-            if !slides.isEmpty {Hero(rows:slides,width:width)}
-            if front,let issue=model.issue { DiscoveryLinks(issue:issue) }
-            if let warning=model.trouble {
-                Text(warning).symbol(13).foregroundStyle(Color.orange)
-            }
-            HStack(alignment:.top,spacing:20) {
-                VStack(alignment:.leading,spacing:13){
-                    HStack(spacing:8) {
-                        Text(model.searching ? "全部匹配":(model.isFront ? "情报流":(model.section == .saved ? "最近收藏":"本期收录"))).symbol(18,.bold)
-                        Text("\(items.count)").symbol(12.5,.medium).foregroundStyle(Color.note).monospacedDigit()
-                        Spacer(minLength:12)
-                        Toggle("只看未读",isOn:$model.onlyUnread).toggleStyle(.switch).controlSize(.small).tint(Color.sea)
-                            .symbol(12.5,.regular).foregroundStyle(Color.quiet)
-                    }.frame(height:25)
-                    if !rows.isEmpty {
-                        LazyVStack(spacing:0) {
-                            ForEach(rows) { row in
-                                if row.id != rows.first?.id { Divider().padding(.horizontal,18).opacity(0.6) }
-                                NewsRow(article:row)
-                            }
-                        }.panel()
-                    } else if model.onlyUnread {
-                        NoItems(symbol:"checkmark.circle",title:"没有未读内容",note:"关闭只看未读，即可查看全部条目。").panel()
-                    } else if model.searching {
-                        NoItems(symbol:"magnifyingglass",title:"没有找到相关内容",note:"搜索覆盖近 30 期和全部收藏，可以换个关键词。").panel()
-                    } else if model.section == .saved {
-                        NoItems(symbol:"bookmark",title:"还没有收藏",note:"点一下条目旁的书签，之后就能在这里找到。").panel()
-                    } else if model.section == .picks {
-                        NoItems(symbol:"sparkles",title:"本期暂无 AI 选读",note:model.issue?.status ?? "等待下次更新。").panel()
-                    } else if items.isEmpty {
-                        NoItems(symbol:"newspaper",title:"暂无内容",note:"来源更新后将在这里显示。").panel()
+        let highlights=front ? Array(items.prefix(3)) : []
+        let rows=Array(items.dropFirst(highlights.count))
+        let split=front && width>=815 && model.issue != nil
+        VStack(alignment:.leading,spacing:17) {
+            if !highlights.isEmpty { FrontPage(items:highlights,width:width) }
+            if let warning=model.trouble { Text(warning).symbol(13).foregroundStyle(Color.orange) }
+            HStack(alignment:.top,spacing:18) {
+                VStack(alignment:.leading,spacing:11){
+                    if !rows.isEmpty || highlights.isEmpty {
+                        FeedTitle(count:rows.count)
+                        NewsList(items:rows)
+                    }
+                    if items.isEmpty { empty }
+                    if !split && front, let issue=model.issue {
+                        SideHighlights(issue:issue)
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading)
                 if split,let issue=model.issue {
-                    VStack(spacing:16) {
-                        Rankings(issue:issue,category:.code)
-                        Rankings(issue:issue,category:.paper)
-                    }.frame(width:min(325,width*0.32))
+                    SideHighlights(issue:issue).frame(width:min(430,width*0.353))
                 }
             }
         }.frame(width:width,alignment:.topLeading)
     }
+    @ViewBuilder var empty:some View {
+        if model.onlyUnread {
+            NoItems(symbol:"checkmark.circle",title:"没有未读内容",note:"关闭只看未读，即可查看全部条目。").panel()
+        } else if model.searching {
+            NoItems(symbol:"magnifyingglass",title:"没有找到相关内容",note:"搜索覆盖近 30 期和全部收藏，可以换个关键词。").panel()
+        } else if model.section == .saved {
+            NoItems(symbol:"bookmark",title:"还没有收藏",note:"点一下条目旁的书签，之后就能在这里找到。").panel()
+        } else if model.section == .picks {
+            NoItems(symbol:"sparkles",title:"本期暂无 AI 选读",note:model.issue?.status ?? "等待下次更新。").panel()
+        } else {
+            NoItems(symbol:"newspaper",title:"暂无内容",note:"来源更新后将在这里显示。").panel()
+        }
+    }
 }
+
+struct SideHighlights: View {
+    @EnvironmentObject var model:Reader
+    let issue:Edition
+    var body:some View {
+        VStack(alignment:.leading,spacing:15) {
+            Button {model.navigate(.trends,day:model.chosenDay)} label:{
+                HStack(spacing:7){
+                    Image(systemName:"chart.line.uptrend.xyaxis").symbol(16,.semibold).foregroundStyle(Color.sea)
+                    Text("趋势观察").symbol(17,.bold).foregroundStyle(Color.ink)
+                    Spacer()
+                    Image(systemName:"arrow.up.right").symbol(12).foregroundStyle(Color.note)
+                }.frame(height:29)
+            }.buttonStyle(Press())
+            if let signals=issue.signals,!signals.isEmpty {
+                VStack(spacing:0) {
+                    ForEach(Array(signals.prefix(3).enumerated()),id:\.offset) { n,signal in
+                        if n>0 {Color.rule.frame(height:0.7)}
+                        Button {model.navigate(.trends,day:model.chosenDay);model.signalFocus=signal.id} label:{
+                            HStack(spacing:10) {
+                                Text(String(format:"%02d",n+1)).font(.system(size:12,weight:.bold,design:.rounded))
+                                    .foregroundStyle(Color.sea)
+                                Text(verbatim:signal.name).symbol(13.5,.medium).foregroundStyle(Color.ink)
+                                    .multilineTextAlignment(.leading).lineLimit(2)
+                                Spacer(minLength:0)
+                                Image(systemName:"chevron.right").symbol(10).foregroundStyle(Color.note)
+                            }.padding(.vertical,13)
+                        }.buttonStyle(Press())
+                    }
+                }.padding(.horizontal,16).padding(.vertical,3).panel().padding(.top,-4)
+            } else if let topic=issue.rankedTopics.first {
+                Button{model.navigate(.trends,day:model.chosenDay)} label:{
+                    WeeklyChart(days:model.library.week(ending:issue.day,topic:topic.name),name:topic.name,selection:.constant(nil),interactive:false)
+                        .allowsHitTesting(false)
+                }.buttonStyle(Press()).panel()
+            } else {
+                Text("等待本期主题统计").symbol(13).foregroundStyle(Color.note)
+            }
+            Rankings(issue:issue,category:.code)
+            Rankings(issue:issue,category:.paper)
+            if let first=model.recommended.first {
+                Button {model.navigate(.recommended,day:model.chosenDay)} label:{
+                    VStack(alignment:.leading,spacing:9) {
+                        Label("为你推荐",systemImage:"scope").symbol(15,.semibold).foregroundStyle(Color.sea)
+                        Text(verbatim:first.article.displayTitle).symbol(14).foregroundStyle(Color.ink).lineLimit(2)
+                    }.frame(maxWidth:.infinity,alignment:.leading).multilineTextAlignment(.leading).padding(17).panel()
+                }.buttonStyle(Press())
+            }
+        }
+    }
+}
+
 struct Archive:View {
     @EnvironmentObject var model:Reader
     var body:some View {
@@ -105,7 +184,22 @@ struct Preferences:View {
     @EnvironmentObject var model:Reader
     var body:some View {
         VStack(alignment:.leading,spacing:12) {
-            heading("更新与通知")
+            heading("外观与阅读")
+            VStack(spacing:0) {
+                PrefRow(icon:"circle.lefthalf.filled",label:"外观",detail:"浅色显示日出，深色显示暮景。") {
+                    Picker("外观",selection:$model.appearance) {
+                        ForEach(ReaderAppearance.allCases) { appearance in Text(appearance.title).tag(appearance) }
+                    }.pickerStyle(.segmented).labelsHidden().frame(width:225)
+                }
+                line
+                PrefRow(icon:"list.bullet",label:"列表密度",detail:"紧凑模式隐藏列表摘要，保留标题和来源。") {
+                    Picker("列表密度",selection:$model.compact) {
+                        Text("舒适").tag(false)
+                        Text("紧凑").tag(true)
+                    }.pickerStyle(.segmented).labelsHidden().frame(width:160)
+                }
+            }.panel()
+            heading("更新与通知").padding(.top,9)
             VStack(spacing:0){
                 PrefRow(icon:"clock",label:"每日更新",detail:model.scheduleNote) {
                     ActionButton(title:"定时设置"){model.helper(model.files.schedule)}
@@ -154,7 +248,8 @@ struct Preferences:View {
                     }
                 }
             }.panel()
-            Text("晨线   ·   版本 3.0").symbol(12,.medium).foregroundStyle(Color.note).frame(maxWidth:.infinity).padding(.vertical,7)
+            Text("晨线   ·   版本 "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "3.1"))
+                .symbol(12,.medium).foregroundStyle(Color.note).frame(maxWidth:.infinity).padding(.vertical,7)
         }
     }
     var line:some View { Divider().padding(.horizontal,20).opacity(0.6) }
@@ -195,60 +290,5 @@ struct Information:View {
             }.padding(.horizontal,14).padding(.vertical,4).panel()
             Text("来源不可用时保留已抓取的内容。GitHub 数字为采集当日的新增星标，论文票数来自 Hugging Face。").foregroundStyle(Color.note).lineSpacing(4)
         }.symbol(13).foregroundStyle(Color.ink).padding(27).frame(width:550).background(Color.wash)
-    }
-}
-struct Detail:View {
-    @EnvironmentObject var model:Reader
-    let item:Article
-    var body:some View {
-        VStack(alignment:.leading,spacing:0) {
-            HStack(spacing:7){
-                InfoLine(item:item)
-                Spacer()
-                Bookmark(item:item)
-                CircleTool(icon:"link",name:"复制原文链接"){model.copyURL(item.link)}.disabled(item.link==nil)
-                CircleTool(icon:"xmark",name:"关闭"){model.story=nil}
-            }.padding(.horizontal,24).padding(.vertical,14)
-            Divider()
-            ScrollView {
-                VStack(alignment:.leading,spacing:17) {
-                    Text(verbatim:item.displayTitle).symbol(24,.bold).lineSpacing(4).foregroundStyle(Color.ink)
-                    if item.headline != nil && item.title != item.headline {
-                        Text(verbatim:item.title).symbol(13.5,.regular).lineSpacing(3).foregroundStyle(Color.note)
-                    }
-                    if !item.body.isEmpty {
-                        Text(verbatim:item.body).symbol(16,.regular).foregroundStyle(Color.ink)
-                            .lineSpacing(7).fixedSize(horizontal:false,vertical:true)
-                    }
-                    if let insight=item.insight { Explanation(item:item,insight:insight) }
-                    if item.brief != nil,let summary=item.abstract ?? item.summary,!summary.isEmpty,summary != item.brief {
-                        VStack(alignment:.leading,spacing:8){
-                            Text("原文摘录").symbol(12.5,.semibold).foregroundStyle(Color.sea)
-                            Text(verbatim:summary).symbol(14,.regular).lineSpacing(5).foregroundStyle(Color.quiet)
-                        }.frame(maxWidth:.infinity,alignment:.leading).padding(16).background(Color.wash,in:RoundedRectangle(cornerRadius:12))
-                    }
-                    if let ref=item.ref {Text("arXiv "+ref+"  ·  预印本").symbol(13).foregroundStyle(Color.note)}
-                    if let lang=item.lang,!lang.isEmpty {Text("开发语言  "+lang).symbol(13).foregroundStyle(Color.note)}
-                    HStack(spacing:9) {
-                        ForEach(item.tags,id:\.self) { tag in
-                            Button { model.search(tag) } label:{
-                                Text("# "+tag).symbol(12.5).foregroundStyle(Color.sea)
-                                    .padding(.horizontal,11).padding(.vertical,6).background(Color.sea.opacity(0.08),in:Capsule())
-                            }.buttonStyle(Press())
-                        }
-                    }
-                    if item.ai==true || item.origin=="model" {
-                        Text("这条导读由 AI 根据公开摘要整理，重要细节请核对原文。").symbol(12.5).foregroundStyle(Color.note)
-                    }
-                }.textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading).padding(27)
-            }
-            Divider()
-            HStack {
-                Button("标为未读") {model.change{$0.mark(item,read:false)};model.story=nil}
-                    .buttonStyle(Press()).foregroundStyle(Color.note)
-                Spacer()
-                ActionButton(title:"打开原文",icon:"arrow.up.right",main:true){model.open(item.link)}.disabled(item.link==nil)
-            }.padding(.horizontal,27).padding(.vertical,16)
-        }.background(Color.tile).frame(width:645,height:525)
     }
 }

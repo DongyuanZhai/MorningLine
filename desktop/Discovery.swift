@@ -63,11 +63,16 @@ struct Personal {
             let matches=match(a,interests:interests)
             let affinity=a.tags.first(where:bookmarks.contains)
             guard !matches.isEmpty || affinity != nil else {continue}
-            var reasons=Array(matches.prefix(2))
-            if let affinity, !reasons.contains(affinity) {reasons.append("与收藏同主题 · "+affinity)}
+            var reasons=[String]()
+            if !matches.isEmpty {
+                reasons.append("因为你关注"+matches.prefix(2).map{"「"+$0+"」"}.joined(separator:"和"))
+            }
+            if let affinity, !matches.prefix(2).contains(affinity) {
+                reasons.append("与你收藏的「"+affinity+"」相关")
+            }
             let points=matches.count*5 + (affinity != nil ? 3:0) + (a.insight != nil ? 2:0)
                 + (valid.contains(a.source) ? 4:0) - (read.contains(a.id) ? 3:0) - (saved.contains(a.id) ? 4:0)
-            let suggestion=Suggestion(article:a,reason:reasons.joined(separator:"  /  "))
+            let suggestion=Suggestion(article:a,reason:reasons.joined(separator:"，"))
             scored.append((index,points,suggestion))
         }
         scored.sort{l,r in l.points == r.points ? l.index<r.index:l.points>r.points}
@@ -84,5 +89,54 @@ struct Personal {
             }
         }
         return picks
+    }
+}
+
+// Use the same source and tag rules as briefing.topics, even for tags outside
+// an earlier edition's top eight. Missing editions never contribute a zero.
+struct TopicDay: Identifiable {
+    let id: String
+    let matches: [Article]?
+    var count: Int? { matches?.count }
+    var label: String { String(id.suffix(5)).replacingOccurrences(of:"-",with:"/") }
+}
+
+extension Edition {
+    var freshItems: [Article] {
+        let keys = Set(sources.filter(\.ok).map(\.key))
+        return items.filter { keys.contains($0.source) }
+    }
+
+    var rankedTopics: [Topic] {
+        if let topics, !topics.isEmpty { return topics }
+        var totals = [String:Int]()
+        for article in freshItems {
+            for tag in Set(article.tags) { totals[tag,default:0] += 1 }
+        }
+        return totals.map { Topic(name:$0.key,count:$0.value) }.sorted {
+            $0.count == $1.count ? $0.name < $1.name : $0.count > $1.count
+        }.prefix(8).map { $0 }
+    }
+
+    func readCount(_ reading:Reading) -> Int {
+        let ids = Set(reading.read)
+        return items.filter { ids.contains($0.id) }.count
+    }
+}
+
+extension Library {
+    func week(ending day:String, topic:String) -> [TopicDay] {
+        let format = DateFormatter.issue
+        guard let end = format.date(from:day) else { return [] }
+        var calendar = Calendar(identifier:.gregorian)
+        calendar.timeZone = format.timeZone
+        return (-6...0).compactMap { offset in
+            guard let date = calendar.date(byAdding:.day,value:offset,to:end) else { return nil }
+            let id = format.string(from:date)
+            guard let edition = issues.first(where:{$0.day == id}), edition.count > 0 else {
+                return TopicDay(id:id,matches:nil)
+            }
+            return TopicDay(id:id,matches:edition.freshItems.filter { $0.tags.contains(topic) })
+        }
     }
 }

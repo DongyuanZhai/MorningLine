@@ -16,9 +16,11 @@ MorningLine puts seven public sources in one native Mac reader. Start with a sho
 ## A morning with MorningLine
 
 - **Check the brief.** Schedule a refresh for 08:15 local time. See when each source was last reachable. If a feed fails, its cached entries remain available.
-- **Follow the evidence.** Trend notes link to at least two items. Compare topic counts with the previous edition, then open the originals.
+- **Follow the evidence.** Trend notes link to at least two items. Choose a topic to see seven days of local counts. Select a date to see the matching items. A dash marks a day without a usable edition.
 - **Read for a project.** Paper notes separate the research question, method and a possible reproduction check. Repository notes use public descriptions and language metadata.
 - **Keep a personal shortlist.** Rank up to eight items on your Mac using interests, bookmarks and reading history. Search the last 30 editions and all saved items with ⌘F.
+
+**Reading on Mac.** Open a story to keep the list beside it in a wide window. Use ⌘[ and ⌘] to move between stories, ⌘D to bookmark, ⌘O to open the original and Esc to return. Click the sidebar progress ring to see unread items. Toggle the sidebar with ⌥⌘S and switch list density with ⇧⌘L. The slider menu next to search includes light, dark and system appearance.
 
 | Trend notes and sources | Compact dark appearance |
 | --- | --- |
@@ -28,10 +30,10 @@ The default sources are IT之家, OpenAI, Google DeepMind, Hugging Face Blog, Hu
 
 ## Try the offline demo
 
-Clone the preview branch and generate a standalone HTML sample. This path uses Python 3.9+ and its standard library. It makes no network requests, reads no installed library and needs no credentials.
+Clone the repository and generate a standalone HTML sample. This path uses Python 3.9+ and its standard library. It makes no network requests, reads no installed library and needs no credentials.
 
 ```sh
-git clone --branch feature/public-launch https://github.com/DongyuanZhai/MorningLine.git
+git clone https://github.com/DongyuanZhai/MorningLine.git
 cd MorningLine
 python3 -I setup/demo.py
 ```

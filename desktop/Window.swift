@@ -1,41 +1,113 @@
 import SwiftUI
+import AppKit
+
+struct SidebarMaterial:NSViewRepresentable {
+    func makeNSView(context:Context)->NSVisualEffectView {
+        let view=NSVisualEffectView()
+        view.blendingMode = .behindWindow
+        view.material = .sidebar
+        view.state = .followsWindowActiveState
+        return view
+    }
+    func updateNSView(_ view:NSVisualEffectView,context:Context) {}
+}
 
 struct Sidebar:View {
     @EnvironmentObject var model:Reader
+    @Environment(\.accessibilityReduceTransparency) var solid
+    let short:Bool
     var body:some View {
+        let mini=model.collapsed
         VStack(alignment:.leading,spacing:0) {
-            HStack(spacing:8){
-                Image(nsImage:Artwork.brand).resizable().frame(width:47,height:47)
-                VStack(alignment:.leading,spacing:2){
-                    Text("晨线").symbol(21,.bold).foregroundStyle(Color.ink)
-                    Text("AI 情报站").symbol(11.5,.medium).foregroundStyle(Color.note)
+            HStack(spacing:5){
+                if !mini {
+                    Image(nsImage:Artwork.brand).resizable().frame(width:41,height:41)
+                    VStack(alignment:.leading,spacing:2){
+                        Text("晨线").symbol(19,.bold).foregroundStyle(Color.ink)
+                        Text("MorningLine").symbol(10.5,.medium).foregroundStyle(Color.note).fixedSize()
+                    }
+                    Spacer(minLength:0)
                 }
-            }.padding(.leading,7).padding(.bottom,17)
-            VStack(spacing:4) {
-                ForEach([SectionID.today,.recommended,.picks,.trends,.saved,.history]) { page in NavButton(page:page) }
+                CircleTool(icon:"sidebar.left",name:mini ? "展开侧边栏  ⌥⌘S":"收起侧边栏  ⌥⌘S",size:28){model.collapsed.toggle()}
+            }.padding(.horizontal,mini ? 0:1).frame(maxWidth:.infinity,minHeight:41)
+                .padding(.bottom,short ? 10:22)
+            group([.today,.recommended,.picks,.trends,.saved,.history])
+            if mini {
+                Color.rule.frame(height:1).padding(.vertical,short ? 10:18)
+            } else {
+                Text("分类浏览").symbol(11.5,.semibold).foregroundStyle(Color.note)
+                    .padding(.leading,14).padding(.top,short ? 12:23).padding(.bottom,7)
             }
-            Text("分类浏览").symbol(11.5,.semibold).foregroundStyle(Color.note)
-                .padding(.leading,14).padding(.top,19).padding(.bottom,11)
-            VStack(spacing:4){
-                ForEach([SectionID.news,.paper,.code,.tools]) { category in NavButton(page:category) }
+            group([.news,.paper,.code,.tools])
+            Spacer(minLength:8)
+            if let issue=model.issue,!issue.items.isEmpty {
+                ProgressRow(issue:issue,mini:mini).padding(.bottom,short ? 7:14)
             }
-            Spacer(minLength:14)
-            Button {model.navigate(.preferences)} label:{
-                HStack(spacing:8) {
-                    Circle().fill(model.autoUpdate ? Color.active:Color.note).frame(width:7,height:7)
-                    Text(model.autoUpdate ? "每天 08:15 更新":(model.scheduleNote=="正在检查" ? "正在检查":"未开启自动更新")).symbol(11.5,.medium)
-                        .foregroundStyle(Color.quiet)
-                }.padding(.vertical,12).padding(.leading,15)
-            }.buttonStyle(Press()).help(model.scheduleNote)
-            Divider().opacity(0.7).padding(.horizontal,10).padding(.bottom,9)
-            NavButton(page:.preferences)
-        }.padding(.top,46).padding(.bottom,16).padding(.horizontal,13)
-            .frame(maxHeight:.infinity).background(Color.side)
+            if !mini && !short {
+                Button {model.navigate(.preferences)} label:{
+                    HStack(spacing:8) {
+                        Circle().fill(model.autoUpdate ? Color.active:Color.note).frame(width:6,height:6)
+                        Text(model.autoUpdate ? "每天 08:15 更新":(model.scheduleNote=="正在检查" ? "正在检查":"未开启自动更新"))
+                            .symbol(11.5,.medium).foregroundStyle(Color.note)
+                    }.padding(.vertical,10).padding(.leading,13)
+                }.buttonStyle(Press()).help(model.scheduleNote)
+            }
+            Color.rule.frame(height:1).padding(.horizontal,7).padding(.bottom,8)
+            NavButton(page:.preferences,short:short)
+        }.padding(.top,short ? 36:43).padding(.bottom,12).padding(.horizontal,mini ? 17:12)
+            .frame(maxHeight:.infinity)
+            .background {
+                ZStack {
+                    if !solid && !model.preview {SidebarMaterial()}
+                    Color.side.opacity(solid || model.preview ? 1:0.76)
+                }
+            }
+    }
+    func group(_ pages:[SectionID])->some View {
+        VStack(spacing:short ? 2:4) {
+            ForEach(pages) { page in NavButton(page:page,short:short) }
+        }
     }
 }
+
+struct ProgressRow:View {
+    @EnvironmentObject var model:Reader
+    let issue:Edition
+    let mini:Bool
+    var body:some View {
+        let total=issue.items.count
+        let read=issue.readCount(model.reading)
+        let fraction=CGFloat(read)/CGFloat(max(1,total))
+        let label=issue.localToday ? "今日阅读":"本期阅读"
+        let note="已读 \(read) 条，剩余 \(total-read) 条"
+        Button {
+            if model.chosenDay != nil {model.navigate(.history,day:issue.day)}
+            else {model.navigate(.today)}
+            model.onlyUnread=true
+        } label:{
+            HStack(spacing:11) {
+                ZStack{
+                    Circle().stroke(Color.note.opacity(0.18),lineWidth:3)
+                    Circle().trim(from:0,to:fraction).stroke(Color.sea,style:StrokeStyle(lineWidth:3,lineCap:.round))
+                        .rotationEffect(.degrees(-90))
+                    Image(systemName:read==total ? "checkmark":"book").symbol(14,.semibold).foregroundStyle(Color.sea)
+                }.frame(width:32,height:32)
+                if !mini {
+                    VStack(alignment:.leading,spacing:4) {
+                        Text(label).symbol(12.5,.semibold).foregroundStyle(Color.ink)
+                        Text("已读 \(read) · 未读 \(total-read)").symbol(11,.medium).monospacedDigit()
+                            .foregroundStyle(Color.note).fixedSize()
+                    }
+                }
+            }.padding(.vertical,6).frame(maxWidth:.infinity,alignment:mini ? .center:.leading).padding(.leading,mini ? 0:12)
+        }.buttonStyle(Press()).accessibilityLabel(label+note).help(note+"，点击查看未读")
+    }
+}
+
 struct NavButton:View {
     @EnvironmentObject var model:Reader
     let page:SectionID
+    let short:Bool
     @ViewState private var hover=false
     var count:Int? {
         switch page {
@@ -49,39 +121,67 @@ struct NavButton:View {
     }
     var body:some View {
         let active=model.section==page && !model.searching
+        let mini=model.collapsed
         Button {model.navigate(page)} label:{
-            HStack(spacing:11){
+            HStack(spacing:10){
                 Image(systemName:page.icon).symbol(15,active ? .semibold:.medium).frame(width:19)
                     .foregroundStyle(active ? Color.sea:Color.quiet)
-                Text(page.title).symbol(14,active ? .semibold:.medium).lineLimit(1).foregroundStyle(active ? Color.sea:Color.ink)
-                Spacer(minLength:1)
-                if let count,count>0 {
-                    Text("\(count)").symbol(12,.medium).monospacedDigit()
-                        .foregroundStyle(active ? Color.sea:Color.note)
-                } else if page == .preferences {
-                    Text("⌘,").symbol(12,.medium).foregroundStyle(Color.note)
+                if !mini {
+                    Text(page.title).symbol(13.5,active ? .semibold:.medium).lineLimit(1).foregroundStyle(active ? Color.sea:Color.ink)
+                    Spacer(minLength:1)
+                    if let count,count>0 {
+                        Text("\(count)").symbol(11.5,.medium).monospacedDigit()
+                            .foregroundStyle(active ? Color.sea:Color.note)
+                    } else if page == .preferences {
+                        Text("⌘,").symbol(12,.medium).foregroundStyle(Color.note)
+                    }
                 }
-            }.padding(.horizontal,13).frame(height:36)
-                .background(active ? Color.pale:(hover ? Color.note.opacity(0.08):Color.clear),in:RoundedRectangle(cornerRadius:10))
-        }.buttonStyle(Press()).onHover{hover=$0}
+            }.padding(.horizontal,mini ? 0:12).frame(maxWidth:.infinity).frame(height:short ? 33:36)
+                .background(active ? Color.pale:(hover ? Color.note.opacity(0.08):Color.clear),in:RoundedRectangle(cornerRadius:9))
+                .animation(.easeOut(duration:0.13),value:hover)
+        }.buttonStyle(Press()).onHover{hover=$0}.help(page.title).accessibilityLabel(page.title)
             .accessibilityAddTraits(active ? .isSelected:[])
+    }
+}
+
+struct DisplayMenu:View {
+    @EnvironmentObject var model:Reader
+    var body:some View {
+        Menu {
+            Picker("外观",selection:$model.appearance) {
+                ForEach(ReaderAppearance.allCases) { option in
+                    Label(option.title,systemImage:option.icon).tag(option)
+                }
+            }.pickerStyle(.inline)
+            Divider()
+            Picker("列表密度",selection:$model.compact) {
+                Text("舒适").tag(false)
+                Text("紧凑").tag(true)
+            }.pickerStyle(.inline)
+            Divider()
+            Button(model.collapsed ? "展开侧边栏":"收起侧边栏"){model.collapsed.toggle()}
+        } label:{
+            Image(systemName:"slider.horizontal.3").symbol(15).foregroundStyle(Color.quiet).frame(width:30,height:32)
+        }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("外观与阅读").accessibilityLabel("外观与阅读")
     }
 }
 struct ReaderHeader:View {
     @EnvironmentObject var model:Reader
     @FocusState private var field:Bool
+    let small:Bool
     var subtitle:String {
         if model.searching {return "检索最近 30 期简报与全部收藏"}
         switch model.section {
         case .history where model.chosenDay==nil: return "共 \(model.library.issues.count) 期   ·   保留最近 30 期"
         case .recommended:return "根据兴趣和收藏，在本机为你挑选   ·   "+(model.issue?.day ?? "")
-        case .trends:return (model.issue?.day ?? "")+"   ·   AI 根据本期公开材料归纳，点击关联材料可核对原文"
+        case .trends:return (model.issue?.day ?? "")+"   ·   近 7 天的主题变化与本期观察"
         case .saved:return "\(model.reading.saved.count) 条   ·   保存在这台 Mac"
         case .preferences:return "管理兴趣、通知、自动更新与项目密钥"
         default:
             guard let issue=model.issue else {return "等待首次更新"}
             let freshness = issue.localToday || model.chosenDay != nil ? "":"上次更新   "
-            return freshness+issue.dateTitle+"    ·    "+issue.time+" 更新    ·    \(issue.count) 个来源"
+            let numbers = small ? "   ·   \(issue.items.count) 条资讯" : "   ·   \(issue.count) 个来源   ·   \(issue.items.count) 条资讯"
+            return freshness+issue.dateTitle+"   ·   "+issue.time+" 更新"+numbers
         }
     }
     var body:some View {
@@ -90,7 +190,7 @@ struct ReaderHeader:View {
                 CircleTool(icon:"arrow.left",name:"返回往期简报",base:Color.tile){model.navigate(.history,day:model.section == .history ? nil:model.chosenDay)}
             }
             VStack(alignment:.leading,spacing:5){
-                Text(model.headline).symbol(25,.bold).foregroundStyle(Color.ink)
+                Text(model.headline).symbol(24,.bold).foregroundStyle(Color.ink)
                 Text(subtitle).symbol(12.5,.regular).foregroundStyle(Color.note).lineLimit(1).minimumScaleFactor(0.85)
             }
             Spacer(minLength:7)
@@ -98,7 +198,8 @@ struct ReaderHeader:View {
                 Image(systemName:"magnifyingglass").symbol(14,.medium)
                 TextField("搜索全部情报",text:$model.query).textFieldStyle(.plain).symbol(13,.regular)
                     .foregroundStyle(Color.ink).focused($field)
-                    .onChange(of:model.query){_,_ in model.onlyUnread=false}
+                    .onChange(of:model.query){_,_ in model.onlyUnread=false;model.endReading()}
+                    .onChange(of:model.story?.id){_,id in if id != nil {field=false}}
                     .onExitCommand{model.query="";field=false}
                 if !model.query.isEmpty {
                     Button{model.query="";field=false} label:{Image(systemName:"xmark.circle.fill").symbol(13)}
@@ -107,54 +208,52 @@ struct ReaderHeader:View {
                     Text("⌘F").symbol(11,.medium).padding(.horizontal,4).padding(.vertical,1)
                         .background(Color.wash,in:RoundedRectangle(cornerRadius:4))
                 }
-            }.padding(.horizontal,12).frame(minWidth:155,idealWidth:210,maxWidth:230).frame(height:34)
+            }.padding(.horizontal,12).frame(width:small ? 172:230,height:34)
                 .foregroundStyle(Color.note).panel(11)
                 .overlay(RoundedRectangle(cornerRadius:11).strokeBorder(field ? Color.sea:Color.clear,lineWidth:1.4))
                 .onChange(of:model.searchFocus){_,_ in field=true;DispatchQueue.main.async{NSApp.sendAction(#selector(NSText.selectAll(_:)),to:nil,from:nil)}}
                 .onChange(of:model.section){_,_ in field=false}
             HStack(spacing:3){
+                DisplayMenu()
                 CircleTool(icon:"arrow.clockwise",name:"同步本机简报  ⌘R"){model.reload()}
                 if model.issue != nil {
                     CircleTool(icon:"info.circle",name:"来源与更新"){model.info=true}
                 }
             }
-        }.padding(.top,22).padding(.bottom,21)
+        }.padding(.top,20).padding(.bottom,17)
     }
 }
+
 struct ReaderView: View {
     @EnvironmentObject var model:Reader
-    var scrollKey: String {model.section.id + (model.chosenDay ?? "") + (model.searching ? "find":"") + (model.onlyUnread ? "unread":"")}
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    var scrollKey:String {
+        model.section.id + (model.chosenDay ?? "") + (model.searching ? "find":"") + (model.onlyUnread ? "unread":"")
+    }
     var body:some View {
         GeometryReader { geo in
-            let sidebar:CGFloat = geo.size.width<1060 ? 177:198
-            let margins:CGFloat = geo.size.width<1060 ? 22:29
-            let width = min(1220,max(450,geo.size.width-sidebar-2*margins-1))
-            HStack(spacing:0){
-                Sidebar().frame(width:sidebar)
+            let small=geo.size.width<1060
+            let sidebar:CGFloat = model.collapsed ? 88:(small ? 184:198)
+            let margins:CGFloat = small ? 20:26
+            let width = min(1240,max(450,geo.size.width-sidebar-2*margins-1))
+            HStack(spacing:0) {
+                Sidebar(short:geo.size.height<733).frame(width:sidebar)
                 Color.rule.frame(width:1)
-                VStack(spacing:0){
-                    ReaderHeader().frame(width:width)
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            VStack(spacing:0) {
-                                Color.clear.frame(height:0).id("top")
-                                if model.readingError {
-                                    Text("无法读取本机收藏，已保留原文件。").foregroundStyle(.orange).padding(.bottom,10)
-                                }
-                                if model.section == .preferences && !model.searching { Preferences() }
-                                else if model.section == .history && model.chosenDay==nil && !model.searching {Archive()}
-                                else if model.section == .trends && !model.searching,let issue=model.issue {SignalPage(issue:issue,width:width)}
-                                else if model.section == .recommended && !model.searching {SuggestedPage()}
-                                else {Shelf(width:width)}
-                            }.frame(width:width).padding(.bottom,30).frame(maxWidth:.infinity)
-                        }.onChange(of:scrollKey){_,_ in proxy.scrollTo("top",anchor:.top)}
-                          .onChange(of:model.query){_,_ in proxy.scrollTo("top",anchor:.top)}
-                    }
+                VStack(spacing:0) {
+                    ReaderHeader(small:width<860).frame(width:width)
+                    ZStack(alignment:.top) {
+                        feed(width).opacity(model.story == nil ? 1:0)
+                            .accessibilityHidden(model.story != nil).allowsHitTesting(model.story == nil)
+                        if let article=model.story {
+                            ReadingPane(width:width,item:article)
+                                .transition(.opacity)
+                        }
+                    }.frame(width:width).animation(reduced ? nil:.easeOut(duration:0.16),value:model.story != nil)
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
+                    .background(Color.wash)
             }.frame(width:geo.size.width,height:geo.size.height)
-                .background(Color.wash)
-        }.ignoresSafeArea()
-        .frame(minWidth:915,minHeight:630)
+                .animation(reduced ? nil:.easeInOut(duration:0.2),value:model.collapsed)
+        }.ignoresSafeArea().frame(minWidth:915,minHeight:630)
         .overlay(alignment:.bottom) {
             if let message=model.toast {
                 Text(message).symbol(13,.medium).padding(.horizontal,17).padding(.vertical,10)
@@ -162,8 +261,27 @@ struct ReaderView: View {
                     .allowsHitTesting(false)
             }
         }
-        .sheet(item:$model.story){ a in Detail(item:a).environmentObject(model) }
         .sheet(isPresented:$model.info){ if let issue=model.issue {Information(issue:issue).environmentObject(model)} }
         .tint(Color.sea)
+    }
+    func feed(_ width:CGFloat)->some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing:0) {
+                    Color.clear.frame(height:0).id("top")
+                    if model.readingError {
+                        Text("无法读取本机收藏，已保留原文件。").foregroundStyle(.orange).padding(.bottom,10)
+                    }
+                    if model.section == .preferences && !model.searching { Preferences() }
+                    else if model.section == .history && model.chosenDay==nil && !model.searching {Archive()}
+                    else if model.section == .trends && !model.searching,let issue=model.issue {SignalPage(issue:issue,width:width).id(issue.day)}
+                    else if model.section == .recommended && !model.searching {SuggestedPage()}
+                    else {Shelf(width:width)}
+                }.frame(width:width).padding(.bottom,30).frame(maxWidth:.infinity)
+            }.onChange(of:scrollKey){_,_ in
+                proxy.scrollTo(model.signalFocus ?? "top",anchor:.top)
+                model.signalFocus=nil
+            }.onChange(of:model.query){_,_ in proxy.scrollTo("top",anchor:.top)}
+        }
     }
 }

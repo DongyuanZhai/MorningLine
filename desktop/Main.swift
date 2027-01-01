@@ -25,10 +25,11 @@ import UserNotifications
         withExtendedLifetime(delegate) {app.run()}
     }
 }
-@MainActor final class MorningDelegate:NSObject,NSApplicationDelegate,UNUserNotificationCenterDelegate {
+@MainActor final class MorningDelegate:NSObject,NSApplicationDelegate,UNUserNotificationCenterDelegate,NSMenuItemValidation {
     let model=Reader()
     var window:NSWindow!
     func applicationDidFinishLaunching(_ n:Notification) {
+        NSApp.appearance=model.appearance.native
         UNUserNotificationCenter.current().delegate=self
         NSApp.mainMenu=menu()
         let screen=NSScreen.main?.visibleFrame.size ?? CGSize(width:1440,height:920)
@@ -37,9 +38,10 @@ import UserNotifications
         window.title="晨线"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent=true
+        window.isOpaque=false
         window.isMovableByWindowBackground=true
         window.isReleasedWhenClosed=false
-        window.backgroundColor = .windowBackgroundColor
+        window.backgroundColor = .clear
         let host=NSHostingView(rootView:ReaderView().environmentObject(model))
         host.sizingOptions=[]
         window.contentView=host
@@ -76,9 +78,30 @@ import UserNotifications
     @objc func find(){model.search(model.query)}
     @objc func reload(){model.reload()}
     @objc func sources(){if model.issue != nil {model.info=true}}
+    @objc func sidebar(){model.collapsed.toggle()}
+    @objc func density(){model.compact.toggle()}
+    @objc func previous(){model.step(-1)}
+    @objc func next(){model.step(1)}
+    @objc func bookmark(){if let story=model.story {model.toggle(story)}}
+    @objc func original(){if let story=model.story {model.open(story.link)}}
+    func validateMenuItem(_ item:NSMenuItem)->Bool {
+        switch item.action {
+        case #selector(previous): return (model.position ?? 0)>0 && !model.info
+        case #selector(next): return (model.position ?? 0)+1<model.queue.count && !model.info
+        case #selector(bookmark): return model.story != nil && !model.info
+        case #selector(original): return model.story?.link != nil && !model.info
+        case #selector(cancelReading): return model.story != nil || model.info || model.searching
+        case #selector(sources): return model.issue != nil && !model.info
+        default: return true
+        }
+    }
+    @objc func cancelReading(){
+        if model.info {model.info=false}
+        else if model.story != nil {model.endReading()}
+        else if model.searching {model.query=""}
+    }
     @objc func closeWindow() {
-        if model.story != nil {model.story=nil}
-        else if model.info {model.info=false}
+        if model.story != nil || model.info {cancelReading()}
         else { window.performClose(nil) }
     }
     func menu()->NSMenu {
@@ -118,6 +141,18 @@ import UserNotifications
         go.addItem(.separator())
         item(go,"同步本机简报",#selector(reload),"r",self)
         item(go,"来源与更新",#selector(sources),"i",self)
+        go.addItem(.separator())
+        item(go,"收起或展开侧边栏",#selector(sidebar),"s",self)
+        go.items.last?.keyEquivalentModifierMask = [.option,.command]
+        item(go,"切换列表密度",#selector(density),"L",self)
+        go.items.last?.keyEquivalentModifierMask = [.shift,.command]
+        let reading=submenu("阅读")
+        item(reading,"上一篇",#selector(previous),"[",self)
+        item(reading,"下一篇",#selector(next),"]",self)
+        item(reading,"收藏或取消收藏",#selector(bookmark),"d",self)
+        item(reading,"打开原文",#selector(original),"o",self)
+        item(reading,"返回列表",#selector(cancelReading),"\u{1b}",self)
+        reading.items.last?.keyEquivalentModifierMask = []
         let window=submenu("窗口")
         item(window,"最小化",#selector(NSWindow.performMiniaturize(_:)),"m")
         item(window,"缩放",#selector(NSWindow.performZoom(_:)),"")

@@ -12,15 +12,15 @@ extension Color {
             return NSColor(srgbRed:CGFloat(n>>16 & 255)/255,green:CGFloat(n>>8 & 255)/255,blue:CGFloat(n & 255)/255,alpha:1)
         })
     }
-    static let ink = adapt(0x152441,0xEAF0FB)
-    static let note = adapt(0x647289,0xA6B3C9)
-    static let quiet = adapt(0x52637E,0xB9C6DE)
-    static let wash = adapt(0xF5F8FD,0x101620)
-    static let side = adapt(0xEEF3FB,0x151D2C)
-    static let tile = adapt(0xFFFFFF,0x1C2636)
-    static let rule = adapt(0xE1E8F2,0x2C384B)
-    static let sea = adapt(0x1D59CB,0x8AB8FF)
-    static let pale = adapt(0xDCE9FF,0x263F61)
+    static let ink = adapt(0x172237,0xEDF1FB)
+    static let note = adapt(0x647087,0xA4AFC6)
+    static let quiet = adapt(0x495971,0xBDC7DD)
+    static let wash = adapt(0xF6F8FC,0x10141F)
+    static let side = adapt(0xEFF3FA,0x151B29)
+    static let tile = adapt(0xFFFFFF,0x1A2130)
+    static let rule = adapt(0xE1E7F0,0x30394B)
+    static let sea = adapt(0x205CDA,0x91BAFF)
+    static let pale = adapt(0xDDE9FF,0x253B5F)
     static let active = adapt(0x198567,0x69D4AC)
 }
 extension SectionID {
@@ -34,9 +34,12 @@ extension SectionID {
     }
 }
 extension View {
-    func panel(_ radius:CGFloat = 15)->some View {
-        background(Color.tile,in:RoundedRectangle(cornerRadius:radius,style:.continuous))
-            .overlay(RoundedRectangle(cornerRadius:radius,style:.continuous).strokeBorder(Color.rule,lineWidth:0.85))
+    func panel(_ radius:CGFloat = 14)->some View {
+        background {
+            RoundedRectangle(cornerRadius:radius,style:.continuous).fill(Color.tile)
+                .shadow(color:Color.black.opacity(0.026),radius:4,x:0,y:2)
+        }
+            .overlay(RoundedRectangle(cornerRadius:radius,style:.continuous).strokeBorder(Color.rule.opacity(0.78),lineWidth:0.6).allowsHitTesting(false))
     }
     func symbol(_ size:CGFloat, _ weight:Font.Weight = .medium)->some View {
         font(.system(size:size,weight:weight))
@@ -44,13 +47,16 @@ extension View {
 }
 struct Press:ButtonStyle {
     var accent:Bool = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
     func makeBody(configuration:Configuration) -> some View {
         configuration.label.contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.6 : 1)
-            .scaleEffect(configuration.isPressed && accent ? 0.97:1)
+            .scaleEffect(configuration.isPressed && accent && !reduced ? 0.97:1)
+            .animation(reduced ? nil:.easeOut(duration:0.13),value:configuration.isPressed)
     }
 }
 struct CircleTool: View {
+    @Environment(\.isEnabled) private var enabled
     let icon:String
     let name:String
     var tint:Color = .quiet
@@ -62,7 +68,9 @@ struct CircleTool: View {
         Button(action:action) {
             Image(systemName:icon).symbol(15).foregroundStyle(tint).frame(width:size,height:size)
                 .background(hovered ? tint.opacity(0.11):base,in:Circle())
+                .animation(.easeOut(duration:0.14),value:hovered)
         }.buttonStyle(Press(accent:true)).help(name).accessibilityLabel(name).onHover{hovered=$0}
+            .opacity(enabled ? 1:0.45)
     }
 }
 struct ActionButton: View {
@@ -89,8 +97,8 @@ struct Bookmark:View {
     var body:some View {
         let on=model.reading.saved(item)
         CircleTool(icon:on ? "bookmark.fill":"bookmark",name:on ? "取消收藏":"收藏",
-                   tint:onArt ? Color(hex:0x2458B9) : (on ? .sea:.note),
-                   base:onArt ? Color.white.opacity(0.88):Color.clear,size:34) {model.toggle(item)}
+                   tint:onArt || on ? .sea:.note,
+                   base:onArt ? Color.tile.opacity(0.90):Color.clear,size:32) {model.toggle(item)}
     }
 }
 struct InfoLine:View {
@@ -126,6 +134,9 @@ struct NoItems:View {
 
 @MainActor enum Artwork {
     static let banner = resource("Dawn")
+    static let sunset = resource("Dusk")
+    static let motifs: [SectionID:NSImage] = [.paper:resource("Paper"),.code:resource("Code"),
+                                             .tools:resource("Tools"),.news:resource("News")]
     static let brand = resource("Brand")
     private static func resource(_ name:String)->NSImage {
         if let resource=Bundle.main.url(forResource:name,withExtension:"png"),

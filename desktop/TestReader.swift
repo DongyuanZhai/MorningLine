@@ -37,6 +37,48 @@ import AppKit
         precondition(byMethod.count==1 && byMethod.first?.id==a.id)
         let choices=Personal.recommendations(demo,reading:Reading())
         precondition(choices.count==2 && Set(choices.map(\.id)).count==2)
+        precondition(choices.first(where:{$0.id==a.id})?.reason.contains("论文复现")==true)
+        var interest=Reading()
+        interest.saved=[a]; interest.interests=["行业动态"]
+        precondition(Personal.recommendations(demo,reading:interest).first?.reason=="与你收藏的「视觉」相关")
+        var first=demo
+        first.sources=[Source(key:"hf",name:"测试",url:"https://example.org/",ok:true,count:1),
+                       Source(key:"gh",name:"缓存",url:"https://example.org/",ok:false,count:1)]
+        first.items[1].tags=["视觉","视觉"]
+        let tag=first.rankedTopics
+        precondition(tag.count==1 && tag[0].count==1 && tag[0].name=="视觉")
+        var third=first; third.day="2026-12-31"; third.items[1].tags=[]
+        var fourth=first; fourth.day="2026-12-30"; fourth.sources[0].ok=false
+        let calendar=Library(issues:[first,third,fourth])
+        let week=calendar.week(ending:first.day,topic:"视觉")
+        precondition(week.map(\.count)==[nil,nil,nil,nil,0,nil,1])
+        precondition(week.first?.id=="2026-12-27" && week.last?.matches?.first?.id==a.id)
+        precondition(calendar.week(ending:third.day,topic:"视觉").last?.count==0)
+        precondition(calendar.week(ending:first.day,topic:"开源").last?.count==0)
+        precondition(calendar.week(ending:"bad",topic:"视觉").isEmpty)
+        print("PASS: exact topic counts, stale sources, missing dates, zero, cross-year and archived weeks")
+        let sandbox=Reader(files:loc,preview:true)
+        sandbox.onlyUnread=true
+        sandbox.previewArticle(a)
+        precondition(sandbox.queue==[a,b] && sandbox.articles==[b] && sandbox.position==0)
+        sandbox.step(-1)
+        precondition(sandbox.story==a)
+        sandbox.step(1)
+        sandbox.step(1)
+        precondition(sandbox.story==b && sandbox.articles.isEmpty && current.readCount(sandbox.reading)==2)
+        sandbox.navigate(.saved)
+        precondition(sandbox.story==nil && sandbox.queue.isEmpty)
+        sandbox.toggle(a)
+        sandbox.previewArticle(a)
+        sandbox.toggle(a)
+        precondition(sandbox.articles.isEmpty && sandbox.queue==[a])
+        sandbox.previewArticle(c,among:[b,c])
+        sandbox.step(-1)
+        precondition(sandbox.story==b)
+        sandbox.search("paper")
+        precondition(sandbox.story==nil && sandbox.queue.isEmpty)
+        precondition(!loc.has(loc.reading))
+        print("PASS: selection stability, navigation, local progress, session cleanup and preview isolation")
         reader.setInterest("AI 编程")
         reader.setInterest("智能体")
         reader.setInterest("开源工具")

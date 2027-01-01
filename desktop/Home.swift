@@ -1,110 +1,182 @@
 import SwiftUI
-struct Hero:View {
-    @EnvironmentObject var model:Reader
-    let rows:[Article]
+
+struct FrontPage:View {
+    let items:[Article]
     let width:CGFloat
+    @EnvironmentObject var model:Reader
     var body:some View {
-        let index=min(model.heroIndex,rows.count-1)
-        let a=rows[index]
-        let narrow=width < 790
-        let tall:CGFloat=narrow ? 228:min(270,max(234,width*0.245))
-        ZStack(alignment:.leading) {
-            Image(nsImage:Artwork.banner).resizable().aspectRatio(contentMode:.fill)
-                .frame(width:width,height:tall,alignment:.trailing).clipped()
-                .overlay {
-                    if narrow {
-                        LinearGradient(stops:[.init(color:Color(hex:0xE8F2FF),location:0.24),
-                            .init(color:Color(hex:0xE8F2FF).opacity(0.72),location:0.48),
-                            .init(color:.clear,location:0.63)],startPoint:.leading,endPoint:.trailing)
-                    }
-                }.background(Color(hex:0xE8F2FF))
-            VStack(alignment:.leading,spacing:0) {
-                HStack(spacing:7) {
-                    Image(systemName:a.ai==true ? "sparkles":"sun.max.fill").symbol(14,.semibold)
-                    Text(a.ai==true ? "AI 选读":"本期焦点").symbol(13,.bold)
-                    Capsule().fill(Color(hex:0x82A3D5)).frame(width:16,height:1)
-                    Text(a.sourceTitle).symbol(12,.medium).foregroundStyle(Color(hex:0x4E6992))
-                }.foregroundStyle(Color(hex:0x1D5BC7))
-                Spacer(minLength:9)
-                Button {model.previewArticle(a)} label:{
-                    VStack(alignment:.leading,spacing:10) {
-                        Text(verbatim:a.displayTitle).font(.system(size:narrow ? 23:28,weight:.bold)).lineLimit(2)
-                            .foregroundStyle(Color(hex:0x112C54)).multilineTextAlignment(.leading).minimumScaleFactor(0.82)
-                        Text(verbatim:a.body).symbol(narrow ? 13.5:14.5,.regular).foregroundStyle(Color(hex:0x344F74))
-                            .lineLimit(narrow ? 2:3).lineSpacing(3.5).multilineTextAlignment(.leading)
-                    }.frame(maxWidth:.infinity,alignment:.leading)
-                }.buttonStyle(Press())
-                Spacer(minLength:13)
-                HStack(spacing:10) {
-                    ActionButton(title:"阅读简报",icon:"arrow.right",main:true) {model.previewArticle(a)}
-                    Bookmark(item:a,onArt:true)
-                }
+        let gap:CGFloat=width < 810 ? 12:16
+        let side=items.count>1 ? min(430,width*0.353) : 0
+        let height:CGFloat=model.compact ? 171:(width<800 ? 182:204)
+        HStack(spacing:gap) {
+            if let lead=items.first {
+                Hero(article:lead,width:width-(side>0 ? side+gap:0),height:height)
             }
-            .frame(width:width*0.52,alignment:.leading)
-            .padding(.vertical,narrow ? 20:24).padding(.leading,narrow ? 23:30)
-            if rows.count>1 {
-                HStack(spacing:9) {
-                    arrow("chevron.left","上一条",-1)
-                    HStack(spacing:6) {
-                        ForEach(rows.indices,id:\.self) { pos in
-                            Button{model.heroIndex=pos} label:{
-                                Capsule().fill(.white.opacity(index==pos ? 1:0.48))
-                                    .frame(width:index==pos ? 15:5,height:5).padding(.vertical,9)
-                            }.buttonStyle(Press()).accessibilityLabel("第 \(pos+1) 条")
-                        }
+            if side>0 {
+                VStack(spacing:gap-3) {
+                    ForEach(items.dropFirst().prefix(2)) { item in
+                        Headline(item:item,width:side)
                     }
-                    arrow("chevron.right","下一条",1)
-                }.padding(.horizontal,5).frame(height:32)
-                    .background(Color(hex:0x102D59).opacity(0.64),in:Capsule())
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.2),lineWidth:0.7))
-                    .padding(.trailing,20).padding(.bottom,17)
-                    .frame(width:width,height:tall,alignment:.bottomTrailing)
+                }.frame(width:side,height:height)
             }
-        }.frame(width:width,height:tall)
-            .clipShape(RoundedRectangle(cornerRadius:19,style:.continuous))
-    }
-    func arrow(_ symbol:String,_ label:String,_ step:Int)->some View {
-        Button{model.heroIndex=(model.heroIndex+step+rows.count)%rows.count} label:{
-            Image(systemName:symbol).symbol(11,.bold).foregroundStyle(.white).frame(width:23,height:23)
-        }.buttonStyle(Press(accent:true)).help(label).accessibilityLabel(label)
+        }
     }
 }
+
+struct Hero:View {
+    @EnvironmentObject var model:Reader
+    @Environment(\.colorScheme) var scheme
+    @Environment(\.accessibilityReduceMotion) var reduced
+    @ViewState private var over=false
+    let article:Article
+    let width:CGFloat
+    let height:CGFloat
+    var body:some View {
+        let narrow = width < 495
+        let dark = scheme == .dark
+        let pad:CGFloat = narrow ? 18:23
+        let vertical:CGFloat = model.compact || narrow ? 15:19
+        let fill=Color(hex:dark ? 0x19233D:0xE9F2FF)
+        let landscape=max(height*3,min(width,height*3.6))
+        ZStack(alignment:.leading) {
+            Image(nsImage:dark ? Artwork.sunset:Artwork.banner)
+                .resizable().frame(width:landscape,height:landscape/3)
+                .frame(width:width,height:height,alignment:.trailing)
+                .overlay(LinearGradient(stops:[.init(color:fill,location:0),
+                            .init(color:fill.opacity(narrow ? 0.85:0.54),location:0.38),
+                            .init(color:.clear,location:narrow ? 0.65:0.68)],startPoint:.leading,endPoint:.trailing))
+                .scaleEffect(over && !reduced ? 1.018:1,anchor:.trailing)
+                .animation(reduced ? nil:.easeOut(duration:0.32),value:over)
+                .accessibilityHidden(true)
+            VStack(alignment:.leading,spacing:0) {
+                HStack(spacing:7) {
+                    Image(systemName:article.ai==true ? "sparkles":"sun.horizon.fill").symbol(13,.semibold)
+                    Text(article.ai==true ? "AI 选读":"本期焦点").symbol(12.5,.bold)
+                    Text("·").foregroundStyle(Color.note)
+                    Text(article.sourceTitle).symbol(12).foregroundStyle(Color.quiet).lineLimit(1)
+                }.foregroundStyle(Color.sea)
+                Spacer(minLength:6)
+                Text(verbatim:article.displayTitle).symbol(narrow ? 19:23,.bold)
+                    .lineLimit(2).minimumScaleFactor(0.85).lineSpacing(2)
+                    .foregroundStyle(over ? Color.sea:Color.ink)
+                    .fixedSize(horizontal:false,vertical:true).layoutPriority(2)
+                if !article.body.isEmpty && !model.compact {
+                    Text(verbatim:article.body).symbol(narrow ? 12:13,.regular)
+                        .lineLimit(2).lineSpacing(3).foregroundStyle(Color.quiet)
+                        .padding(.top,7)
+                }
+                Spacer(minLength:8)
+                HStack(spacing:7) {
+                    Text("阅读详情").symbol(13,.semibold)
+                    Image(systemName:"arrow.right").symbol(12,.semibold)
+                }.foregroundStyle(.white).frame(width:104,height:34)
+                    .background(Color(hex:over ? 0x16489F:0x215ECD),in:Capsule())
+            }.frame(width:width*0.59-pad,alignment:.leading)
+                .padding(.vertical,vertical).padding(.leading,pad).accessibilityHidden(true)
+            Button {model.previewArticle(article)} label:{Color.clear.contentShape(Rectangle())}
+                .buttonStyle(Press()).accessibilityLabel("阅读详情，"+article.displayTitle+"，"+article.sourceTitle)
+                .contextMenu {ArticleMenu(article:article)}
+            Bookmark(item:article,onArt:true)
+                .padding(.leading,pad+114).padding(.bottom,vertical+1)
+                .frame(maxHeight:.infinity,alignment:.bottom)
+        }.frame(width:width,height:height,alignment:.leading)
+            .background(fill)
+            .clipShape(RoundedRectangle(cornerRadius:16,style:.continuous))
+            .onHover{over=$0}
+    }
+}
+
+struct Headline:View {
+    @EnvironmentObject var model:Reader
+    @ViewState private var over=false
+    @Environment(\.accessibilityReduceMotion) var reduced
+    let item:Article
+    let width:CGFloat
+    var body:some View {
+        let tint=item.section.tint
+        let artwork:CGFloat = width<280 ? 48:(model.compact ? 63:74)
+        Button{model.previewArticle(item)} label:{
+            HStack(spacing:6) {
+                VStack(alignment:.leading,spacing:8){
+                    HStack(spacing:6) {
+                        Image(systemName:item.section.icon).symbol(11.5,.semibold)
+                        Text(item.section.title).symbol(11.5,.semibold).fixedSize()
+                        Text("·").foregroundStyle(Color.note)
+                        Text(item.sourceTitle).symbol(11.5,.regular).foregroundStyle(Color.note).lineLimit(1)
+                    }.foregroundStyle(tint)
+                    Text(verbatim:item.displayTitle).symbol(width<280 ? 14:15.5,.semibold)
+                        .lineLimit(2).lineSpacing(2).foregroundStyle(over ? tint:Color.ink)
+                        .fixedSize(horizontal:false,vertical:true)
+                }.multilineTextAlignment(.leading).frame(maxWidth:.infinity,alignment:.leading)
+                if let image=Artwork.motifs[item.section] {
+                    Image(nsImage:image).resizable().scaledToFit().frame(width:artwork)
+                        .scaleEffect(over && !reduced ? 1.07:1).accessibilityHidden(true)
+                }
+            }.padding(.leading,width<280 ? 12:17).padding(.trailing,10)
+                .frame(maxWidth:.infinity,maxHeight:.infinity)
+                .background(LinearGradient(colors:[Color.tile,tint.opacity(over ? 0.12:0.055)],startPoint:.leading,endPoint:.trailing))
+                .clipShape(RoundedRectangle(cornerRadius:14,style:.continuous)).panel()
+        }.buttonStyle(Press()).onHover{over=$0}
+            .animation(reduced ? nil:.easeOut(duration:0.18),value:over)
+            .contextMenu { ArticleMenu(article:item) }
+    }
+}
+
+struct ArticleMenu:View {
+    @EnvironmentObject var model:Reader
+    let article:Article
+    var body:some View {
+        let read=model.reading.read.contains(article.id)
+        Button("阅读详情"){model.previewArticle(article)}
+        Button(model.reading.saved(article) ? "取消收藏":"收藏"){model.toggle(article)}
+        Button(read ? "标为未读":"标为已读"){model.change{$0.mark(article,read:!read)}}
+        Divider()
+        Button("在浏览器打开原文"){model.open(article.link)}.disabled(article.link==nil)
+        Button("复制原文链接"){model.copyURL(article.link)}.disabled(article.link==nil)
+    }
+}
+
 struct NewsRow:View {
     @EnvironmentObject var model:Reader
     let article:Article
+    var reason:String?=nil
+    var pool:[Article]?=nil
     @ViewState private var hover=false
     var body:some View {
         let read=model.reading.read.contains(article.id)
-        HStack(alignment:.top,spacing:7) {
-            Button { model.previewArticle(article) } label:{
-                VStack(alignment:.leading,spacing:7) {
+        let compact=model.compact
+        HStack(alignment:.top,spacing:4) {
+            Button { model.previewArticle(article,among:pool) } label:{
+                VStack(alignment:.leading,spacing:compact ? 5:7) {
                     InfoLine(item:article)
-                    Text(verbatim:article.displayTitle).symbol(16.5,.semibold)
-                        .foregroundStyle(hover ? Color.sea:(read ? Color.quiet:Color.ink))
+                    Text(verbatim:article.displayTitle).symbol(compact ? 15:16.5,.semibold)
+                        .foregroundStyle(hover ? Color.sea:(read ? Color.note:Color.ink))
                         .lineLimit(2).lineSpacing(2).fixedSize(horizontal:false,vertical:true)
-                    if article.kind=="code" && article.headline != nil {
-                        Text(verbatim:article.title).font(.system(size:12.5,design:.monospaced)).foregroundStyle(article.section.tint).lineLimit(1)
-                    }
-                    if !article.body.isEmpty {
+                    if !compact && !article.body.isEmpty {
                         Text(verbatim:article.body).symbol(13.5,.regular).foregroundStyle(Color.quiet)
                             .lineLimit(2).lineSpacing(3).fixedSize(horizontal:false,vertical:true)
                     }
-                }.multilineTextAlignment(.leading).padding(.vertical,17).frame(maxWidth:.infinity,alignment:.leading)
-                    .opacity(read ? 0.77:1)
-            }.buttonStyle(Press()).onHover{hover=$0}
-            Bookmark(item:article).padding(.top,10)
+                    if let reason {
+                        HStack(spacing:5) {
+                            Image(systemName:"scope").symbol(11,.semibold)
+                            Text(verbatim:reason).symbol(12).lineLimit(2)
+                        }.foregroundStyle(Color.sea)
+                    } else if !compact && article.kind=="code" && article.headline != nil {
+                        Text(verbatim:article.title).font(.system(size:12,design:.monospaced))
+                            .foregroundStyle(article.section.tint).lineLimit(1)
+                    }
+                }.multilineTextAlignment(.leading).padding(.vertical,compact ? 10:15)
+                    .frame(maxWidth:.infinity,alignment:.leading)
+            }.buttonStyle(Press()).accessibilityValue(read ? "已读":"未读")
+            Bookmark(item:article).padding(.top,compact ? 4:9)
         }.padding(.leading,19).padding(.trailing,10)
-            .background(hover ? Color.sea.opacity(0.025):.clear)
-            .contextMenu {
-                Button("阅读详情"){model.previewArticle(article)}
-                Button(model.reading.saved(article) ? "取消收藏":"收藏"){model.toggle(article)}
-                Button(read ? "标为未读":"标为已读"){model.change{$0.mark(article,read:!read)}}
-                Divider()
-                Button("在浏览器打开原文"){model.open(article.link)}.disabled(article.link==nil)
-                Button("复制原文链接"){model.copyURL(article.link)}.disabled(article.link==nil)
-            }
+            .background(hover ? Color.sea.opacity(0.048):.clear)
+            .contentShape(Rectangle()).onHover{hover=$0}
+            .animation(.easeOut(duration:0.13),value:hover)
+            .contextMenu { ArticleMenu(article:article) }
     }
 }
+
 struct Rankings:View {
     @EnvironmentObject var model:Reader
     let issue:Edition
@@ -118,7 +190,7 @@ struct Rankings:View {
                     Image(systemName:repos ? "chart.line.uptrend.xyaxis":"doc.text").symbol(15,.semibold).foregroundStyle(Color.sea)
                     Text(repos ? "GitHub 趋势":"热门论文").symbol(16,.semibold)
                     Spacer()
-                    Button{model.navigate(category)} label:{Image(systemName:"arrow.up.right").symbol(13).foregroundStyle(Color.note).padding(4)}
+                    Button{model.navigate(category,day:model.chosenDay)} label:{Image(systemName:"arrow.up.right").symbol(13).foregroundStyle(Color.note).padding(4)}
                         .buttonStyle(Press()).help("查看全部"+category.title).accessibilityLabel("查看全部"+category.title)
                 }.foregroundStyle(Color.ink).padding(.bottom,10)
                 ForEach(Array(rows.enumerated()),id:\.element.id) { n,a in
@@ -135,7 +207,7 @@ struct RankRow:View {
     let place:Int
     @ViewState private var over=false
     var body:some View {
-        Button{model.previewArticle(article)} label:{
+        Button{model.previewArticle(article,among:model.issue?.category(article.section))} label:{
             HStack(alignment:.top,spacing:9) {
                 Text(String(format:"%02d",place)).font(.system(size:12,weight:.semibold,design:.rounded).monospacedDigit())
                     .foregroundStyle(place<4 ? Color.sea:Color.note).padding(.top,1)
@@ -145,7 +217,7 @@ struct RankRow:View {
                     HStack(spacing:5) {
                         if article.kind=="code" {
                             if let lang=article.lang,!lang.isEmpty {
-                                Circle().fill(Color.adapt(0x7292DD,0x9DBEFF)).frame(width:6,height:6)
+                                Circle().fill(Color.adapt(0x5374CC,0x9DBEFF)).frame(width:6,height:6)
                                 Text(verbatim:lang).lineLimit(1)
                             }
                             Spacer(minLength:2)
@@ -154,13 +226,13 @@ struct RankRow:View {
                                     .fixedSize().help("采集当天的新增星标")
                             }
                         } else {
-                            Text("arXiv").lineLimit(1)
+                            Text(article.ref != nil ? "arXiv" : article.sourceTitle).lineLimit(1)
                             Spacer()
                             if let votes=article.votes {Text("\(votes) 票")}
                         }
                     }.foregroundStyle(Color.note).symbol(11.5)
                 }.frame(maxWidth:.infinity,alignment:.leading)
-            }.padding(.vertical,11)
+            }.padding(.vertical,10)
         }.buttonStyle(Press()).onHover{over=$0}
     }
 }
