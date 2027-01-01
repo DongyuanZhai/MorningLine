@@ -75,7 +75,7 @@ struct Shelf: View {
         } else if model.section == .saved {
             NoItems(symbol:"bookmark",title:"还没有收藏",note:"点一下条目旁的书签，之后就能在这里找到。").panel()
         } else if model.section == .picks {
-            NoItems(symbol:"sparkles",title:"本期暂无 AI 选读",note:model.issue?.status ?? "等待下次更新。").panel()
+            NoItems(symbol:SectionID.picks.icon,title:"本期暂无 AI 选读",note:model.issue?.status ?? "等待下次更新。").panel()
         } else {
             NoItems(symbol:"newspaper",title:"暂无内容",note:"来源更新后将在这里显示。").panel()
         }
@@ -149,7 +149,7 @@ struct Archive:View {
                             }.foregroundStyle(Color.sea).frame(width:83,height:76).background(Color.sea.opacity(0.07),in:RoundedRectangle(cornerRadius:12))
                             VStack(alignment:.leading,spacing:7){
                                 Text(issue.dateTitle).symbol(12.5).foregroundStyle(Color.note)
-                                Text(verbatim:issue.front?.displayTitle ?? "本期简报").symbol(17,.semibold).lineLimit(2).foregroundStyle(Color.ink)
+                                Text(verbatim:issue.front?.displayTitle ?? "本期简报").symbol(17,.medium).lineLimit(2).foregroundStyle(Color.ink)
                                 Text("\(issue.items.count) 条资讯   ·   \(issue.count) 个来源   ·   "+issue.status).symbol(12).foregroundStyle(Color.note)
                             }
                             Spacer()
@@ -216,7 +216,7 @@ struct Preferences:View {
             }.panel()
             heading("每日分析").padding(.top,9)
             VStack(spacing:0) {
-                PrefRow(icon:"sparkles",label:"启用 AI 分析",detail:model.apiEnabled ? (model.paused ? "已暂停。保留本机密钥，继续抓取公开资讯。":"GPT-5.4 mini 每天通常请求 5～10 次，每个 UTC 日最多 10 次。只发送公开资讯，失败即停。"):"先配置项目密钥。无需密钥也可以阅读每日资讯。") {
+                PrefRow(icon:"cpu",label:"启用 AI 分析",detail:model.apiEnabled ? (model.paused ? "已暂停。保留本机密钥，继续抓取公开资讯。":"GPT-5.4 mini 每天通常请求 5～10 次，每个 UTC 日最多 10 次。只发送公开资讯，失败即停。"):"先配置项目密钥。无需密钥也可以阅读每日资讯。") {
                     Toggle("启用导读",isOn:Binding(get:{model.apiEnabled && !model.paused},set:model.changeAI))
                         .labelsHidden().toggleStyle(.switch).tint(Color.sea).disabled(!model.apiEnabled)
                 }
@@ -248,7 +248,7 @@ struct Preferences:View {
                     }
                 }
             }.panel()
-            Text("晨线   ·   版本 "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "3.1"))
+            Text("晨线   ·   版本 "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "3.1.1"))
                 .symbol(12,.medium).foregroundStyle(Color.note).frame(maxWidth:.infinity).padding(.vertical,7)
         }
     }

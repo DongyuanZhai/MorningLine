@@ -6,10 +6,8 @@ const icons={
  x:'<path d="m6 6 12 12M6 18 18 6"/>',
  book:'<path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z"/>',
  go:'<path d="M3 12h17m-6-6 6 6-6 6"/>',
- star:'<path d="M12 2 15 9l7 .2-5.6 5 2 7L12 17l-6.4 4.2 2-7-5.6-5L9 9Z"/>',
  git:'<path d="M8 20v-3c-4 1-4-2-6-2m14 5v-4c0-1-.5-1.5-1-2 3-.4 5-1.6 5-5a5 5 0 0 0-1.4-3.7c.3-1.3.3-2.4-.2-3.3-1.4 0-3 .8-4 1.4a13 13 0 0 0-5 0C8.4 2.8 7 2 5.6 2c-.5.9-.5 2-.2 3.3A5 5 0 0 0 4 9c0 3.4 2 4.6 5 5-.5.5-1 1-1 2v4"/>',
  paper:'<path d="M5 2h10l4 4v16H5ZM14 2v5h5M9 12h6m-6 4h4"/>',
- bright:'<path d="m10 4 2.1 6.1L18 12l-5.9 1.9L10 20l-2-6.1L2 12l6-1.9ZM19 2v6m-3-3h6"/>',
  hash:'<path d="M5 8h16M3 16h16M10 3 6 21M18 3l-4 18"/>'
 };
 function icon(k){return '<svg viewBox="0 0 24 24" class="icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+icons[k]+'</svg>'}
@@ -42,7 +40,7 @@ function meta(i){
 }
 function side(items,kind,title,symbol,count){
  return '<div class="line"><h2>'+icon(symbol)+title+'</h2><button data-jump="'+kind+'">全部 ↗</button></div>'+
- items.slice(0,count).map((i,n)=>'<button class="rank '+kind+'" data-open="'+i.id+'"><span class="id">0'+(n+1)+'</span><span class="rc"><span class="rn"><strong>'+ttl(i)+'</strong>'+(Number.isInteger(i.stars)?'<em title="今日新增星标">+'+i.stars.toLocaleString()+' '+icon('star')+'</em>':'')+'</span><span class="sub">'+(kind==='paper'?'arXiv · '+esc(i.ref)+'　'+(Number(i.votes)||0)+' 票':brief(i))+'</span></span></button>').join('')+
+ items.slice(0,count).map((i,n)=>'<button class="rank '+kind+'" data-open="'+i.id+'"><span class="id">0'+(n+1)+'</span><span class="rc"><span class="rn"><strong>'+ttl(i)+'</strong>'+(Number.isInteger(i.stars)?'<em title="今日新增星标">星标 +'+i.stars.toLocaleString()+'</em>':'')+'</span><span class="sub">'+(kind==='paper'?'arXiv · '+esc(i.ref)+'　'+(Number(i.votes)||0)+' 票':brief(i))+'</span></span></button>').join('')+
  (!items.length?'<p class="empty">这个来源暂时没有数据</p>':'')
 }
 function draw(){
@@ -62,7 +60,7 @@ function draw(){
  const focus=get(cur.lead);
  const showHero=!saved&&!filter&&!only&&category==='all';
  $('hero').hidden=!showHero;
- if(showHero)$('heroCopy').innerHTML='<div class="kicker">'+icon('bright')+(focus.ai?' AI 选读':' 本期焦点')+' <small>FOCUS</small></div><h1><button data-open="'+focus.id+'">'+ttl(focus)+'</button></h1><p>'+brief(focus)+'</p><div class="bottomActions"><button class="cta" data-open="'+focus.id+'">阅读简报 '+icon('go')+'</button>'+savebutton(focus)+'</div>';
+ if(showHero)$('heroCopy').innerHTML='<div class="kicker">'+(focus.ai?'AI 选读':'本期焦点')+' <small>FOCUS</small></div><h1><button data-open="'+focus.id+'">'+ttl(focus)+'</button></h1><p>'+brief(focus)+'</p><div class="bottomActions"><button class="cta" data-open="'+focus.id+'">阅读简报 '+icon('go')+'</button>'+savebutton(focus)+'</div>';
  $('heading').textContent=saved?'已收藏':filter?'搜索结果':'情报流';
  $('unread').setAttribute('aria-pressed',String(only));
  let base=all().filter(i=>(!only||!read.has(i.id))&&(!filter||[i.title,i.headline,i.brief,i.summary,i.ref,...Object.values(i.insight||{}),...i.tags,name(i),i.lang,labels[i.kind]].join(' ').toLowerCase().includes(filter.toLowerCase())));

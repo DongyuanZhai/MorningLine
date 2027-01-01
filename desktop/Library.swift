@@ -21,7 +21,7 @@ enum SectionID: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .today: "sun.horizon"
-        case .picks: "sparkles"
+        case .picks: "book"
         case .saved: "bookmark"
         case .history: "calendar"
         case .news: "newspaper"

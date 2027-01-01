@@ -62,7 +62,7 @@ struct QueueRow:View {
                     }
                     Text(article.shortTime).monospacedDigit()
                 }.symbol(11.5).foregroundStyle(Color.note)
-                Text(verbatim:article.displayTitle).symbol(14.5,.semibold)
+                Text(verbatim:article.displayTitle).symbol(14.5,.medium)
                     .foregroundStyle(selected ? Color.sea:(read ? Color.quiet:Color.ink))
                     .lineLimit(3).lineSpacing(2).fixedSize(horizontal:false,vertical:true)
                 if !model.compact && !article.body.isEmpty {
@@ -78,25 +78,30 @@ struct QueueRow:View {
 
 struct Detail:View {
     @EnvironmentObject var model:Reader
+    @Environment(\.readerGlass) private var glass
     let item:Article
     var body:some View {
         VStack(alignment:.leading,spacing:0) {
-            HStack(spacing:4){
-                CircleTool(icon:"chevron.left",name:"上一篇  ⌘["){model.step(-1)}.disabled((model.position ?? 0)==0)
-                Text("\((model.position ?? 0)+1) / \(max(1,model.queue.count))").monospacedDigit()
-                    .symbol(12,.medium).foregroundStyle(Color.note)
-                CircleTool(icon:"chevron.right",name:"下一篇  ⌘]"){model.step(1)}
-                    .disabled((model.position ?? 0)+1>=model.queue.count)
+            HStack(spacing:4) {
+                HStack(spacing:4) {
+                    CircleTool(icon:"chevron.left",name:"上一篇  ⌘["){model.step(-1)}.disabled((model.position ?? 0)==0)
+                    Text("\((model.position ?? 0)+1) / \(max(1,model.queue.count))").monospacedDigit()
+                        .symbol(12,.medium).foregroundStyle(Color.note)
+                    CircleTool(icon:"chevron.right",name:"下一篇  ⌘]"){model.step(1)}
+                        .disabled((model.position ?? 0)+1>=model.queue.count)
+                }.toolCapsule(glass)
                 Spacer()
-                Bookmark(item:item)
-                CircleTool(icon:"link",name:"复制原文链接"){model.copyURL(item.link)}.disabled(item.link==nil)
-                CircleTool(icon:"xmark",name:"返回列表  Esc"){model.endReading()}
-            }.padding(.horizontal,15).padding(.vertical,10)
+                HStack(spacing:4) {
+                    Bookmark(item:item)
+                    CircleTool(icon:"link",name:"复制原文链接"){model.copyURL(item.link)}.disabled(item.link==nil)
+                    CircleTool(icon:"xmark",name:"返回列表  Esc"){model.endReading()}
+                }.toolCapsule(glass)
+            }.readerGlassGroup(glass).padding(.horizontal,15).padding(.vertical,glass ? 12:10)
             Color.rule.frame(height:0.7)
             ScrollView {
                 VStack(alignment:.leading,spacing:17) {
                     InfoLine(item:item)
-                    Text(verbatim:item.displayTitle).symbol(23,.bold).lineSpacing(4).foregroundStyle(Color.ink)
+                    Text(verbatim:item.displayTitle).symbol(23,.semibold).lineSpacing(4).foregroundStyle(Color.ink)
                     if item.headline != nil && item.title != item.headline {
                         Text(verbatim:item.title).symbol(13.5,.regular).lineSpacing(3).foregroundStyle(Color.note)
                     }

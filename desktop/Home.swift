@@ -25,6 +25,7 @@ struct FrontPage:View {
 
 struct Hero:View {
     @EnvironmentObject var model:Reader
+    @Environment(\.readerGlass) private var glass
     @Environment(\.colorScheme) var scheme
     @Environment(\.accessibilityReduceMotion) var reduced
     @ViewState private var over=false
@@ -50,13 +51,12 @@ struct Hero:View {
                 .accessibilityHidden(true)
             VStack(alignment:.leading,spacing:0) {
                 HStack(spacing:7) {
-                    Image(systemName:article.ai==true ? "sparkles":"sun.horizon.fill").symbol(13,.semibold)
-                    Text(article.ai==true ? "AI 选读":"本期焦点").symbol(12.5,.bold)
+                    Text(article.ai==true ? SectionID.picks.title:"本期焦点").symbol(12.5,.semibold).fixedSize()
                     Text("·").foregroundStyle(Color.note)
                     Text(article.sourceTitle).symbol(12).foregroundStyle(Color.quiet).lineLimit(1)
                 }.foregroundStyle(Color.sea)
                 Spacer(minLength:6)
-                Text(verbatim:article.displayTitle).symbol(narrow ? 19:23,.bold)
+                Text(verbatim:article.displayTitle).symbol(narrow ? 19:23,.semibold)
                     .lineLimit(2).minimumScaleFactor(0.85).lineSpacing(2)
                     .foregroundStyle(over ? Color.sea:Color.ink)
                     .fixedSize(horizontal:false,vertical:true).layoutPriority(2)
@@ -70,7 +70,7 @@ struct Hero:View {
                     Text("阅读详情").symbol(13,.semibold)
                     Image(systemName:"arrow.right").symbol(12,.semibold)
                 }.foregroundStyle(.white).frame(width:104,height:34)
-                    .background(Color(hex:over ? 0x16489F:0x215ECD),in:Capsule())
+                    .actionSurface(primary:true,glass:glass,highlighted:over,interactive:false)
             }.frame(width:width*0.59-pad,alignment:.leading)
                 .padding(.vertical,vertical).padding(.leading,pad).accessibilityHidden(true)
             Button {model.previewArticle(article)} label:{Color.clear.contentShape(Rectangle())}
@@ -80,6 +80,7 @@ struct Hero:View {
                 .padding(.leading,pad+114).padding(.bottom,vertical+1)
                 .frame(maxHeight:.infinity,alignment:.bottom)
         }.frame(width:width,height:height,alignment:.leading)
+            .readerGlassGroup(glass)
             .background(fill)
             .clipShape(RoundedRectangle(cornerRadius:16,style:.continuous))
             .onHover{over=$0}
@@ -104,7 +105,7 @@ struct Headline:View {
                         Text("·").foregroundStyle(Color.note)
                         Text(item.sourceTitle).symbol(11.5,.regular).foregroundStyle(Color.note).lineLimit(1)
                     }.foregroundStyle(tint)
-                    Text(verbatim:item.displayTitle).symbol(width<280 ? 14:15.5,.semibold)
+                    Text(verbatim:item.displayTitle).symbol(width<280 ? 14:15.5,.medium)
                         .lineLimit(2).lineSpacing(2).foregroundStyle(over ? tint:Color.ink)
                         .fixedSize(horizontal:false,vertical:true)
                 }.multilineTextAlignment(.leading).frame(maxWidth:.infinity,alignment:.leading)
@@ -149,7 +150,7 @@ struct NewsRow:View {
             Button { model.previewArticle(article,among:pool) } label:{
                 VStack(alignment:.leading,spacing:compact ? 5:7) {
                     InfoLine(item:article)
-                    Text(verbatim:article.displayTitle).symbol(compact ? 15:16.5,.semibold)
+                    Text(verbatim:article.displayTitle).symbol(compact ? 15:16.5,.medium)
                         .foregroundStyle(hover ? Color.sea:(read ? Color.note:Color.ink))
                         .lineLimit(2).lineSpacing(2).fixedSize(horizontal:false,vertical:true)
                     if !compact && !article.body.isEmpty {
@@ -212,7 +213,7 @@ struct RankRow:View {
                 Text(String(format:"%02d",place)).font(.system(size:12,weight:.semibold,design:.rounded).monospacedDigit())
                     .foregroundStyle(place<4 ? Color.sea:Color.note).padding(.top,1)
                 VStack(alignment:.leading,spacing:6) {
-                    Text(verbatim:article.kind=="code" ? article.title:article.displayTitle).symbol(13.5,.semibold).foregroundStyle(over ? Color.sea:Color.ink)
+                    Text(verbatim:article.kind=="code" ? article.title:article.displayTitle).symbol(13.5,.medium).foregroundStyle(over ? Color.sea:Color.ink)
                         .multilineTextAlignment(.leading).lineLimit(2).fixedSize(horizontal:false,vertical:true)
                     HStack(spacing:5) {
                         if article.kind=="code" {
@@ -222,8 +223,7 @@ struct RankRow:View {
                             }
                             Spacer(minLength:2)
                             if let stars=article.stars {
-                                HStack(spacing:3){Image(systemName:"star.fill").symbol(10).foregroundStyle(Color(hex:0xE9A440));Text("+\(stars)")}
-                                    .fixedSize().help("采集当天的新增星标")
+                                RepoGain(count:stars)
                             }
                         } else {
                             Text(article.ref != nil ? "arXiv" : article.sourceTitle).lineLimit(1)

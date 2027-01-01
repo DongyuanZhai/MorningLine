@@ -22,6 +22,8 @@ MorningLine puts seven public sources in one native Mac reader. Start with a sho
 
 **Reading on Mac.** Open a story to keep the list beside it in a wide window. Use ⌘[ and ⌘] to move between stories, ⌘D to bookmark, ⌘O to open the original and Esc to return. Click the sidebar progress ring to see unread items. Toggle the sidebar with ⌥⌘S and switch list density with ⇧⌘L. The slider menu next to search includes light, dark and system appearance.
 
+On macOS 26 or later, builds made with Swift 6.2+ and the macOS 26 SDK or later use Liquid Glass for navigation, search and reading controls. Article text stays on a solid background. Reduce Transparency or Increase Contrast switches the controls to solid backgrounds. Older systems retain the original layout.
+
 | Trend notes and sources | Compact dark appearance |
 | --- | --- |
 | ![Trend observations with citations and topic counts](docs/images/signals.png) | ![Dark mode in a smaller window](docs/images/compact.png) |

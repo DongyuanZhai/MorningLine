@@ -14,10 +14,15 @@ struct SidebarMaterial:NSViewRepresentable {
 
 struct Sidebar:View {
     @EnvironmentObject var model:Reader
+    @Environment(\.readerGlass) private var glass
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) var solid
     let short:Bool
     var body:some View {
         let mini=model.collapsed
+        // Leave the native window controls inside the rounded edge.
+        let inset:CGFloat=glass ? 4:0
+        let opaque=solid || contrast == .increased || model.preview
         VStack(alignment:.leading,spacing:0) {
             HStack(spacing:5){
                 if !mini {
@@ -54,12 +59,17 @@ struct Sidebar:View {
             }
             Color.rule.frame(height:1).padding(.horizontal,7).padding(.bottom,8)
             NavButton(page:.preferences,short:short)
-        }.padding(.top,short ? 36:43).padding(.bottom,12).padding(.horizontal,mini ? 17:12)
+        }.padding(.top,(short ? 36:43)-inset).padding(.bottom,12-inset)
+            .padding(.horizontal,glass ? (mini ? 15:11):(mini ? 17:12))
             .frame(maxHeight:.infinity)
+            .readerGlass(glass,in:RoundedRectangle(cornerRadius:14,style:.continuous))
+            .padding(.leading,inset).padding(.vertical,inset)
             .background {
-                ZStack {
-                    if !solid && !model.preview {SidebarMaterial()}
-                    Color.side.opacity(solid || model.preview ? 1:0.76)
+                if !glass {
+                    ZStack {
+                        if !opaque {SidebarMaterial()}
+                        Color.side.opacity(opaque ? 1:0.76)
+                    }
                 }
             }
     }
@@ -106,6 +116,7 @@ struct ProgressRow:View {
 
 struct NavButton:View {
     @EnvironmentObject var model:Reader
+    @Environment(\.readerGlass) private var glass
     let page:SectionID
     let short:Bool
     @ViewState private var hover=false
@@ -137,7 +148,8 @@ struct NavButton:View {
                     }
                 }
             }.padding(.horizontal,mini ? 0:12).frame(maxWidth:.infinity).frame(height:short ? 33:36)
-                .background(active ? Color.pale:(hover ? Color.note.opacity(0.08):Color.clear),in:RoundedRectangle(cornerRadius:9))
+                .background(active ? (glass ? Color.sea.opacity(0.13):Color.pale):(hover ? Color.note.opacity(0.08):Color.clear),
+                            in:RoundedRectangle(cornerRadius:glass ? 18:9,style:.continuous))
                 .animation(.easeOut(duration:0.13),value:hover)
         }.buttonStyle(Press()).onHover{hover=$0}.help(page.title).accessibilityLabel(page.title)
             .accessibilityAddTraits(active ? .isSelected:[])
@@ -167,6 +179,7 @@ struct DisplayMenu:View {
 }
 struct ReaderHeader:View {
     @EnvironmentObject var model:Reader
+    @Environment(\.readerGlass) private var glass
     @FocusState private var field:Bool
     let small:Bool
     var subtitle:String {
@@ -194,38 +207,48 @@ struct ReaderHeader:View {
                 Text(subtitle).symbol(12.5,.regular).foregroundStyle(Color.note).lineLimit(1).minimumScaleFactor(0.85)
             }
             Spacer(minLength:7)
-            HStack(spacing:8) {
-                Image(systemName:"magnifyingglass").symbol(14,.medium)
-                TextField("搜索全部情报",text:$model.query).textFieldStyle(.plain).symbol(13,.regular)
-                    .foregroundStyle(Color.ink).focused($field)
-                    .onChange(of:model.query){_,_ in model.onlyUnread=false;model.endReading()}
-                    .onChange(of:model.story?.id){_,id in if id != nil {field=false}}
-                    .onExitCommand{model.query="";field=false}
-                if !model.query.isEmpty {
-                    Button{model.query="";field=false} label:{Image(systemName:"xmark.circle.fill").symbol(13)}
-                        .buttonStyle(Press()).help("清除搜索").accessibilityLabel("清除搜索")
-                } else if !field {
-                    Text("⌘F").symbol(11,.medium).padding(.horizontal,4).padding(.vertical,1)
-                        .background(Color.wash,in:RoundedRectangle(cornerRadius:4))
-                }
-            }.padding(.horizontal,12).frame(width:small ? 172:230,height:34)
-                .foregroundStyle(Color.note).panel(11)
-                .overlay(RoundedRectangle(cornerRadius:11).strokeBorder(field ? Color.sea:Color.clear,lineWidth:1.4))
-                .onChange(of:model.searchFocus){_,_ in field=true;DispatchQueue.main.async{NSApp.sendAction(#selector(NSText.selectAll(_:)),to:nil,from:nil)}}
-                .onChange(of:model.section){_,_ in field=false}
-            HStack(spacing:3){
-                DisplayMenu()
-                CircleTool(icon:"arrow.clockwise",name:"同步本机简报  ⌘R"){model.reload()}
-                if model.issue != nil {
-                    CircleTool(icon:"info.circle",name:"来源与更新"){model.info=true}
-                }
-            }
+            HStack(spacing:12) {
+                searchBox
+                HStack(spacing:3) {
+                    DisplayMenu()
+                    CircleTool(icon:"arrow.clockwise",name:"同步本机简报  ⌘R"){model.reload()}
+                    if model.issue != nil {
+                        CircleTool(icon:"info.circle",name:"来源与更新"){model.info=true}
+                    }
+                }.toolCapsule(glass)
+            }.readerGlassGroup(glass)
         }.padding(.top,20).padding(.bottom,17)
+    }
+
+    var searchBox:some View {
+        let shape=RoundedRectangle(cornerRadius:glass ? 18:11,style:.continuous)
+        return HStack(spacing:8) {
+            Image(systemName:"magnifyingglass").symbol(14,.medium)
+            TextField("搜索全部情报",text:$model.query).textFieldStyle(.plain).symbol(13,.regular)
+                .foregroundStyle(Color.ink).focused($field)
+                .onChange(of:model.query){_,_ in model.onlyUnread=false;model.endReading()}
+                .onChange(of:model.story?.id){_,id in if id != nil {field=false}}
+                .onExitCommand{model.query="";field=false}
+            if !model.query.isEmpty {
+                Button{model.query="";field=false} label:{Image(systemName:"xmark.circle.fill").symbol(13)}
+                    .buttonStyle(Press()).help("清除搜索").accessibilityLabel("清除搜索")
+            } else if !field {
+                Text("⌘F").symbol(11,.medium).padding(.horizontal,4).padding(.vertical,1)
+                    .background(Color.wash,in:RoundedRectangle(cornerRadius:4))
+            }
+        }.padding(.horizontal,glass ? 14:12).frame(width:small ? 172:230,height:glass ? 36:34)
+            .foregroundStyle(Color.note)
+            .background { if !glass {Color.clear.panel(11)} }
+            .readerGlass(glass,in:shape)
+            .overlay(shape.strokeBorder(field ? Color.sea:Color.clear,lineWidth:1.4).allowsHitTesting(false))
+            .onChange(of:model.searchFocus){_,_ in field=true;DispatchQueue.main.async{NSApp.sendAction(#selector(NSText.selectAll(_:)),to:nil,from:nil)}}
+            .onChange(of:model.section){_,_ in field=false}
     }
 }
 
 struct ReaderView: View {
     @EnvironmentObject var model:Reader
+    @Environment(\.readerGlass) private var glass
     @Environment(\.accessibilityReduceMotion) private var reduced
     var scrollKey:String {
         model.section.id + (model.chosenDay ?? "") + (model.searching ? "find":"") + (model.onlyUnread ? "unread":"")
@@ -238,7 +261,7 @@ struct ReaderView: View {
             let width = min(1240,max(450,geo.size.width-sidebar-2*margins-1))
             HStack(spacing:0) {
                 Sidebar(short:geo.size.height<733).frame(width:sidebar)
-                Color.rule.frame(width:1)
+                (glass ? Color.clear:Color.rule).frame(width:1)
                 VStack(spacing:0) {
                     ReaderHeader(small:width<860).frame(width:width)
                     ZStack(alignment:.top) {
@@ -250,8 +273,17 @@ struct ReaderView: View {
                         }
                     }.frame(width:width).animation(reduced ? nil:.easeOut(duration:0.16),value:model.story != nil)
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
-                    .background(Color.wash)
             }.frame(width:geo.size.width,height:geo.size.height)
+                .background {
+                    if glass {
+                        Color.wash
+                        LinearGradient(colors:[Color.adapt(0xC5DEFF,0x223B63),Color.adapt(0xECEFFD,0x212341)],
+                                       startPoint:.top,endPoint:.bottom)
+                            .mask(LinearGradient(colors:[.white,.clear],startPoint:.leading,endPoint:UnitPoint(x:0.4,y:0.5)))
+                    } else {
+                        Color.wash.padding(.leading,sidebar)
+                    }
+                }
                 .animation(reduced ? nil:.easeInOut(duration:0.2),value:model.collapsed)
         }.ignoresSafeArea().frame(minWidth:915,minHeight:630)
         .overlay(alignment:.bottom) {

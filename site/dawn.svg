@@ -11,7 +11,6 @@
 <path fill="url(#sky)" d="M0 0h800v346H0z"/>
 <g fill="none" stroke="#ffffff" stroke-width="1" opacity=".72"><circle cx="638" cy="152" r="92"/><circle cx="638" cy="152" r="133" stroke-dasharray="2 5"/><circle cx="638" cy="152" r="184"/><path d="M454 210Q556 8 786 11" opacity=".6"/></g>
 <circle cx="638" cy="152" r="63" fill="url(#sun)"/>
-<g fill="white" opacity=".91"><circle cx="697" cy="81" r="3"/><circle cx="536" cy="66" r="2.5"/><circle cx="711" cy="28" r="2.3"/><circle cx="738" cy="126" r="2"/><path d="M744 63l2 7 7 2-7 2-2 7-2-7-7-2 7-2zM592 24l1.5 5 5 1.5-5 1.5-1.5 5-1.5-5-5-1.5 5-1.5z"/></g>
 <path d="M364 181L480 143l47 18 25 13 32 6 55 29 89-50 72-34v221H300z" fill="#95b1d9"/>
 <path d="M355 199l68-21 40-16 20 2 39 18 30-1 28-13 15-7 20 8 20 19 33-1 43 12 89-38v185H300z" fill="#839fcd"/>
 <path d="M0 204h800v142H0z" fill="url(#glow)"/>

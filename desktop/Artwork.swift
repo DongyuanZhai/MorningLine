@@ -105,18 +105,12 @@ struct Pen {
         let horizon:CGFloat=night ? 122:107
         wash(sun,horizon,135,night ? 0xFF746E:0xFFF0CA,0.96)
         wash(sun,horizon,78,night ? 0xFF9657:0xFFF8CA,0.86)
-        for _ in 0..<(night ? 150:21) {
-            ball(270+random()*450,random()*(night ? 92:66),0.25+random()*0.72,rgb(0xFFFFFF,0.25+random()*0.65))
-        }
         for r:CGFloat in [67,83,116] {
             c.setLineDash(phase:0,lengths:r==83 ? [1.8,5.2]:[])
             c.setLineWidth(0.7);c.setStrokeColor(rgb(0xFFFFFF,night ? 0.23:0.56))
             c.strokeEllipse(in:.init(x:sun-r,y:horizon-r,width:2*r,height:2*r))
         }
         c.setLineDash(phase:0,lengths:[])
-        for (x,y,r):(CGFloat,CGFloat,CGFloat) in [(466,39,3),(585,26,2.3),(678,51,3.5),(626,68,1.9)] {
-            trail([(x-r,y),(x-0.7,y-0.6),(x,y-r*1.4),(x+0.7,y-0.6),(x+r,y),(x+0.7,y+0.6),(x,y+r*1.4),(x-0.7,y+0.6)],ink:rgb(0xFFFFFF,0.93))
-        }
         let size:CGFloat=night ? 35:42
         c.saveGState()
         c.addEllipse(in:CGRect(x:sun-size,y:horizon-size,width:2*size,height:2*size));c.clip()
@@ -258,9 +252,6 @@ struct Pen {
             c.setStrokeColor(rgb(tint,0.92));c.setLineWidth(3)
             c.strokeEllipse(in:.init(x:-45,y:-17,width:90,height:34))
             c.restoreGState()
-        }
-        for (x,y,r):(CGFloat,CGFloat,CGFloat) in [(12,18,3),(83,12,4),(87,77,2.3)] {
-            trail([(x-r,y),(x-0.7,y-0.6),(x,y-r*1.4),(x+0.7,y-0.6),(x+r,y),(x+0.7,y+0.6),(x,y+r*1.4),(x-0.7,y+0.6)],ink:rgb(base,0.83))
         }
     }
 }

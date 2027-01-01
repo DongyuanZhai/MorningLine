@@ -33,7 +33,58 @@ extension SectionID {
         }
     }
 }
+private struct ReaderGlassAllowed:EnvironmentKey {
+    static let defaultValue = true
+}
+extension EnvironmentValues {
+    var allowsReaderGlass:Bool {
+        get { self[ReaderGlassAllowed.self] }
+        set { self[ReaderGlassAllowed.self]=newValue }
+    }
+
+    // Use solid controls for accessibility overrides and fall back on older SDKs.
+    var readerGlass:Bool {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            return allowsReaderGlass && !accessibilityReduceTransparency && colorSchemeContrast == .standard
+        }
+        #endif
+        return false
+    }
+}
+
 extension View {
+    @ViewBuilder func readerGlass(_ enabled:Bool, in shape:some Shape,
+                                  tint:Color?=nil, interactive:Bool=false)->some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *), enabled {
+            glassEffect(.regular.tint(tint).interactive(interactive),in:shape)
+        } else { self }
+        #else
+        self
+        #endif
+    }
+    @ViewBuilder func readerGlassGroup(_ enabled:Bool)->some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *), enabled {
+            GlassEffectContainer(spacing:6) { self }
+        } else { self }
+        #else
+        self
+        #endif
+    }
+    func toolCapsule(_ glass:Bool)->some View {
+        padding(.horizontal,glass ? 5:0).padding(.vertical,glass ? 2:0)
+            .readerGlass(glass,in:Capsule())
+    }
+    func actionSurface(primary:Bool,glass:Bool,highlighted:Bool,interactive:Bool)->some View {
+        let blue=Color(hex:highlighted ? 0x16489F:0x215ECD)
+        let fill=primary ? blue:Color.sea.opacity(highlighted ? 0.14:0.08)
+        // The window server desaturates tinted glass while the app is inactive.
+        return background(blue.opacity(primary && glass ? 0.48:0),in:Capsule())
+            .readerGlass(primary && glass,in:Capsule(),tint:blue,interactive:interactive)
+            .background(fill,in:Capsule())
+    }
     func panel(_ radius:CGFloat = 14)->some View {
         background {
             RoundedRectangle(cornerRadius:radius,style:.continuous).fill(Color.tile)
@@ -74,6 +125,8 @@ struct CircleTool: View {
     }
 }
 struct ActionButton: View {
+    @Environment(\.readerGlass) private var glass
+    @Environment(\.accessibilityReduceMotion) private var reduced
     let title:String
     var icon:String? = nil
     var main:Bool=false
@@ -86,11 +139,13 @@ struct ActionButton: View {
                 if let icon { Image(systemName:icon).symbol(12,.semibold) }
             }.padding(.horizontal,15).frame(height:34)
                 .foregroundStyle(main ? Color.white:Color.sea)
-                .background(main ? Color(hex:hovered ? 0x16489F:0x215ECD):Color.sea.opacity(hovered ? 0.14:0.08),in:Capsule())
+                .actionSurface(primary:main,glass:glass,highlighted:hovered,interactive:!reduced)
         }.buttonStyle(Press(accent:true)).onHover{hovered=$0}
     }
 }
 struct Bookmark:View {
+    @Environment(\.readerGlass) private var glass
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @EnvironmentObject var model:Reader
     let item:Article
     var onArt:Bool=false
@@ -98,7 +153,15 @@ struct Bookmark:View {
         let on=model.reading.saved(item)
         CircleTool(icon:on ? "bookmark.fill":"bookmark",name:on ? "取消收藏":"收藏",
                    tint:onArt || on ? .sea:.note,
-                   base:onArt ? Color.tile.opacity(0.90):Color.clear,size:32) {model.toggle(item)}
+                   base:onArt && !glass ? Color.tile.opacity(0.90):Color.clear,size:32) {model.toggle(item)}
+            .readerGlass(onArt && glass,in:Circle(),interactive:!reduced)
+    }
+}
+struct RepoGain:View {
+    let count:Int
+    var body:some View {
+        Text("星标 +\(count)").monospacedDigit().fixedSize()
+            .help("采集当天的新增星标")
     }
 }
 struct InfoLine:View {
@@ -110,8 +173,10 @@ struct InfoLine:View {
             Text(item.sourceTitle).lineLimit(1)
             Circle().fill(Color.note.opacity(0.6)).frame(width:2.5,height:2.5)
             Text(item.shortTime).monospacedDigit().fixedSize()
-            if item.ai==true { Image(systemName:"sparkles").symbol(12).foregroundStyle(Color.sea).help("AI 选读") }
-            if let stars=item.stars {Label("+\(stars)","star").foregroundStyle(Color.active)}
+            if item.ai==true {
+                Text(SectionID.picks.title).foregroundStyle(Color.sea).fixedSize()
+            }
+            if let stars=item.stars {RepoGain(count:stars).foregroundStyle(Color.active)}
             if let votes=item.votes {Label("\(votes)","arrowtriangle.up.fill").foregroundStyle(item.section.tint)}
         }.symbol(11.5).foregroundStyle(Color.note).lineLimit(1)
     }

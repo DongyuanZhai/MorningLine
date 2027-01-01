@@ -20,7 +20,8 @@ import AppKit
             let window=NSWindow(contentRect:frame,styleMask:.borderless,backing:.buffered,defer:false)
             window.isReleasedWhenClosed=false
             window.alphaValue=0
-            let host=NSHostingView(rootView:view.environmentObject(model))
+            // cacheDisplay draws into a bitmap without the window server's glass pass.
+            let host=NSHostingView(rootView:view.environmentObject(model).environment(\.allowsReaderGlass,false))
             window.appearance=NSAppearance(named:dark ? .darkAqua:.aqua)
             host.sizingOptions=[]
             window.contentView=host
