@@ -43,6 +43,10 @@ import AppKit
         model.reading.saved=[demo.items.last!]
         try render(ReaderView(),"home",1270,850)
         try render(ReaderView(),"night",1270,850,true)
+        model.ui = .en
+        try render(ReaderView(),"en-home",1270,850,true)
+        try render(ReaderView(),"en-light",1270,850)
+        model.ui = .zh
         var long=demo
         for i in long.items.indices.prefix(3) {
             long.items[i].headline="在资源有限的笔记本电脑上运行多模态智能体，如何同时提升速度、准确率和长文档的引用质量？"
@@ -54,6 +58,9 @@ import AppKit
         model.library.issues[0]=demo
         model.compact=true
         try render(ReaderView(),"compact",920,655,true)
+        model.ui = .en
+        try render(ReaderView(),"en-compact",915,630,true)
+        model.ui = .zh
         model.collapsed=true
         try render(ReaderView(),"rail",915,630)
         model.compact=false
@@ -62,6 +69,12 @@ import AppKit
             model.previewArticle(paper)
             try render(ReaderView(),"reader",1270,850)
             try render(ReaderView(),"reader-small",915,630,true)
+            model.ui = .en
+            try render(ReaderView(),"en-reader",1270,850,true)
+            model.bilingual=false
+            try render(ReaderView(),"en-single",915,630)
+            model.ui = .zh
+            model.bilingual=true
             model.endReading()
         }
         try render(Detail(item:a),"detail",645,525)
@@ -94,6 +107,14 @@ import AppKit
         }
         model.navigate(.preferences)
         try render(ReaderView(),"settings",1060,775)
+        model.ui = .en
+        try render(ReaderView(),"en-settings",915,630,true)
+        model.navigate(.trends)
+        try render(ReaderView(),"en-trends",1270,850)
+        model.navigate(.recommended)
+        try render(ReaderView(),"en-personal",915,630)
+        if let issue=model.issue {try render(Information(issue:issue),"en-info",550,650)}
+        model.ui = .zh
         model.navigate(.history)
         try render(ReaderView(),"history",1050,695)
         model.navigate(.today)

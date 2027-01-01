@@ -16,6 +16,7 @@ import AppKit
         let lib=Library(issues:[current,past])
         try JSONEncoder().encode(lib).write(to:loc.history)
         let reader=Reader(files:loc)
+        try checkLanguages(loc,article:a,edition:current)
         precondition(reader.articles.map(\.id)==[a.id,b.id])
         precondition(reader.issue?.front == a)
         precondition(reader.issue?.selected==[a])
@@ -130,5 +131,65 @@ import AppKit
         precondition(BriefNotice.make(issue:current,now:morning.addingTimeInterval(-1),last:nil)==nil)
         precondition(BriefNotice.make(issue:past,now:morning,last:nil)==nil)
         print("PASS: session-independent pause and resume, notification day, time, headline and deduplication")
+    }
+
+    @MainActor static func checkLanguages(_ parent:Locations,article:Article,edition:Edition) throws {
+        let files=Locations(base:parent.base.appendingPathComponent("languages"))
+        try FileManager.default.createDirectory(at:files.folder,withIntermediateDirectories:true)
+        try FileManager.default.copyItem(at:parent.history,to:files.history)
+        var article=article
+        article.summary="Robots can help in a lab."
+        article.abstract="Robots can help in a lab. The authors compare three tasks."
+        let chinese=StoryCopy(article,language:.zh,detail:true)
+        let english=StoryCopy(article,language:.en,detail:true)
+        precondition(chinese.title==article.headline && english.title==article.title)
+        precondition(chinese.text==article.brief && english.text==article.abstract)
+        precondition(chinese.alternateText==english.text && english.alternateText==chinese.text)
+        precondition(chinese.secondaryIsSource && !english.secondaryIsSource && !english.translated)
+        precondition(StoryCopy(article,language:.en).text==article.summary)
+        var source=article
+        source.headline=nil;source.brief=nil;source.abstract=nil
+        precondition(!StoryCopy(source,language:.zh).hasAlternate)
+        let local=StoryCopy(source,language:.en,translations:[source.title:"实验室机器人"])
+        precondition(local.translated && local.alternateTitle=="实验室机器人")
+        source.title="实验室机器人";source.summary="视觉"
+        precondition(!StoryCopy(source,language:.en).hasAlternate)
+        let translated=StoryCopy(source,language:.en,translations:[source.title:"Lab robots","视觉":"Vision"])
+        precondition(translated.translated && translated.title=="Lab robots" && translated.alternateText=="视觉")
+        precondition(translated.secondaryIsSource)
+        var plan=TranslationPlan()
+        plan.include(article,language:.en,compare:true)
+        precondition(plan.isEmpty)
+        plan.include(source,language:.en)
+        plan.include(source,language:.en)
+        precondition(plan.strings(for:.en)==[source.title,"视觉"] && plan.strings(for:.zh).isEmpty)
+        let suite="MorningLine.tests."+UUID().uuidString
+        let prefs=UserDefaults(suiteName:suite)!
+        defer {prefs.removePersistentDomain(forName:suite)}
+        let sample=Reader(files:files,preferences:prefs)
+        precondition(sample.ui == .zh && sample.bilingual && !sample.useTranslation)
+        sample.previewArticle(article,among:[article])
+        let queue=sample.queue
+        sample.ui = .en
+        sample.bilingual=false
+        precondition(sample.queue==queue && sample.story==article && sample.translationPlan.isEmpty)
+        let second=Reader(files:files,preferences:prefs)
+        precondition(second.ui == .en && !second.bilingual)
+        second.search("Vision papers")
+        precondition(second.articles.map(\.id)==[article.id])
+        let preview=Reader(files:files,preview:true,preferences:prefs)
+        preview.useTranslation=true
+        precondition(preview.ui == .zh && preview.bilingual && preview.translationPlan.isEmpty)
+        precondition(!SectionID.allCases.contains{$0.title(.en).hasHan})
+        precondition(!Personal.options.contains{ReaderLanguage.en.label($0).hasHan})
+        let en=Personal.recommendations(edition,reading:Reading(),ui:.en)
+        precondition(en.map(\.id)==Personal.recommendations(edition,reading:Reading()).map(\.id))
+        precondition(en.allSatisfy{!$0.reason.hasHan})
+        let signal=Signal(name:"视觉趋势",analysis:"示例",refs:[article.id])
+        precondition(sample.heading(for:signal,in:edition)=="Vision")
+        let morning=DateFormatter.issue.date(from:edition.day)!.addingTimeInterval(10*3600)
+        let notification=BriefNotice.make(issue:edition,now:morning,last:nil,ui:.en)
+        precondition(notification?.text==article.title && notification?.title.hasHan==false)
+        print("PASS: language persistence, original excerpts, offline fallback, bilingual search, ranking and alerts")
     }
 }

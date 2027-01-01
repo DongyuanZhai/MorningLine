@@ -23,6 +23,29 @@ ROWS = [
     ('news', '设计观察', '语音笔记开始支持本机转写', '录音转写和关键词查找都能离线使用，通勤途中也能整理灵感。', '语音  端侧 AI'),
     ('code', '开源周刊', '轻量模型内存监测器', '在不同上下文长度下采集峰值内存，生成可对比的运行报告。', '端侧 AI  基准评测'),
 ]
+# Original source copy for switching languages without translation services.
+ORIGINALS = [
+    ('How small models read long documents on a laptop',
+     'Index paragraphs locally and retrieve them only when asked. Three manuals illustrate the trade-offs in speed, memory and citation accuracy.'),
+    ('Teaching coding assistants when to ask questions',
+     'The study compares asking for clarification with answering immediately. It measures how often the first solution works and how many revisions follow.'),
+    (None, 'Record tool calls and responses to replay a failed agent run locally.'),
+    ('Turn paper highlights into a replication checklist',
+     'Extract datasets, environments and variables from the methods section. Keep a citation for each experiment.'),
+    ('Model benchmarks now measure time to first response',
+     'Alongside accuracy, the benchmark tracks the delay before an answer starts and the peak memory it requires.'),
+    ('Where to split paragraphs for offline retrieval',
+     'When chunks have equal length, do section headings help a model find answers across pages?'),
+    (None, 'Search a local index of Markdown notes and jump straight to a matching paragraph.'),
+    ('Compare test runs for every change',
+     'View timings and errors side by side to spot regressions.'),
+    ('The cost of interactive code generation',
+     'Compare single-pass and collaborative tasks, including the time developers spend clarifying requirements.'),
+    (None, 'Compare screenshots of each page in light and dark mode at the same window size.'),
+    ('Voice notes add on-device transcription',
+     'Transcribe and search recordings offline while commuting.'),
+    (None, 'Compare peak memory use for different context lengths in local models.'),
+]
 REPOS = iter([('demo/trace-replay', 'Python'), ('demo/paper-shelf', 'Swift'),
               ('demo/pixel-check', 'TypeScript'), ('demo/memory-probe', 'Rust')])
 
@@ -36,7 +59,10 @@ def demo():
         source['count'] += 1
         item = dict(id=str(i), title=title, headline=title, brief=brief, source=label, kind=kind,
                     stamp=(now - dt.timedelta(minutes=13*i+10)).isoformat(),
-                    tags=tags.split(), ai=i<3, url='https://example.org/demo/'+str(i))
+                    tags=tags.split("  "), ai=i<3, url='https://example.org/demo/'+str(i))
+        original, item['summary'] = ORIGINALS[i]
+        if original:
+            item['title'] = original
         if kind == 'code':
             item['title'], item['lang'] = next(REPOS)
             item['stars'] = 841 - i*53

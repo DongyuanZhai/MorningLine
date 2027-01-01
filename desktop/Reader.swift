@@ -5,8 +5,8 @@ import UserNotifications
 enum ReaderAppearance: String, CaseIterable, Identifiable {
     case system, light, dark
     var id:String { rawValue }
-    var title:String {
-        switch self { case .system: "跟随系统"; case .light: "浅色"; case .dark: "深色" }
+    func title(_ ui:ReaderLanguage)->String {
+        switch self { case .system: ui("跟随系统","System"); case .light: ui("浅色","Light"); case .dark: ui("深色","Dark") }
     }
     var icon:String {
         switch self { case .system: "circle.lefthalf.filled"; case .light: "sun.max"; case .dark: "moon" }
@@ -39,6 +39,48 @@ final class Reader:ObservableObject {
     @Published var searchFocus = 0
     @Published var signalFocus:String?
     private let prefs: UserDefaults?
+    @Published var ui:ReaderLanguage {
+        didSet {
+            prefs?.set(ui.rawValue,forKey:ReaderLanguage.preference)
+            toast=nil
+        }
+    }
+    @Published var bilingual:Bool { didSet { prefs?.set(bilingual,forKey:"morning.bilingual") } }
+    @Published var translations = [String:String]()
+    @Published var translationUnavailable=false
+    @Published var useTranslation:Bool {
+        didSet {
+            prefs?.set(useTranslation,forKey:"morning.offlineTranslation")
+            if !useTranslation {translations.removeAll()}
+        }
+    }
+    var translationPlan:TranslationPlan {
+        var plan=TranslationPlan()
+        guard useTranslation,!preview else {return plan}
+        if let story {
+            plan.include(story,language:ui,compare:bilingual,detail:true)
+        }
+        if ui == .en && (isFront || section == .trends) {
+            for signal in issue?.signals ?? [] {
+                plan.add(signal.name,target:.en)
+                plan.add(signal.analysis,target:.en)
+            }
+        }
+        let visible = section == .history && chosenDay == nil && !searching
+            ? library.issues.compactMap(\.front):articles
+        for article in visible.prefix(60) {plan.include(article,language:ui)}
+        return plan
+    }
+    func copy(for item:Article,detail:Bool=false)->StoryCopy {
+        StoryCopy(item,language:ui,translations:translations,detail:detail)
+    }
+    func heading(for signal:Signal,in issue:Edition)->String {
+        let heading=note(signal.name)
+        return ui == .en && heading.hasHan ? signal.topicLabel(in:issue):heading
+    }
+    func note(_ text:String)->String {
+        ui == .en && text.hasHan ? translations[text] ?? text:text
+    }
     @Published var compact:Bool { didSet { prefs?.set(compact,forKey:"morning.compact") } }
     @Published var collapsed:Bool { didSet { prefs?.set(collapsed,forKey:"morning.collapsed") } }
     @Published var appearance:ReaderAppearance {
@@ -48,7 +90,8 @@ final class Reader:ObservableObject {
         }
     }
     @Published var toast:String?
-    @Published var trouble:String?
+    @Published private var historyError=false
+    var trouble:String? {historyError ? ui("暂时无法读取简报，请检查本机数据目录。","Couldn’t read the brief. Check the local data folder."):nil}
     @Published var autoUpdate = false
     @Published var scheduleNote = "正在检查"
     @Published var apiEnabled = false
@@ -61,11 +104,14 @@ final class Reader:ObservableObject {
     private var timer:Timer?
     private var toastTask:Task<Void,Never>?
     private var observing = false
-    init(files: Locations = .shared, preview:Bool = false) {
+    init(files: Locations = .shared, preview:Bool = false, preferences:UserDefaults?=nil) {
         self.files=files
         self.preview=preview
-        let settings:UserDefaults? = !preview && files.base == Locations.shared.base ? .standard : nil
+        let settings:UserDefaults? = preview ? nil:(preferences ?? (files.base == Locations.shared.base ? .standard:nil))
         prefs=settings
+        ui=ReaderLanguage.load(from:settings)
+        useTranslation=settings?.bool(forKey:"morning.offlineTranslation") ?? false
+        bilingual=settings?.object(forKey:"morning.bilingual") as? Bool ?? true
         compact=settings?.bool(forKey:"morning.compact") ?? false
         collapsed=settings?.bool(forKey:"morning.collapsed") ?? false
         appearance=ReaderAppearance(rawValue:settings?.string(forKey:"morning.appearance") ?? "") ?? .system
@@ -80,11 +126,11 @@ final class Reader:ObservableObject {
     var term:String { query.trimmingCharacters(in:.whitespacesAndNewlines) }
     var searching:Bool { !term.isEmpty }
     var interests:[String] { reading.interests ?? Personal.defaults }
-    var recommended:[Suggestion] { issue.map {Personal.recommendations($0,reading:reading)} ?? [] }
+    var recommended:[Suggestion] { issue.map {Personal.recommendations($0,reading:reading,ui:ui)} ?? [] }
     func setInterest(_ name:String) {
         var current=interests
         if current.contains(name) {
-            if current.count<=1 {show("至少保留一个感兴趣的方向");return}
+            if current.count<=1 {show(ui("至少保留一个感兴趣的方向","Choose at least one interest."));return}
             current.removeAll{$0==name}
         } else {current.append(name)}
         change{$0.interests=current}
@@ -107,10 +153,10 @@ final class Reader:ObservableObject {
     }
     var isFront:Bool { !searching && (section == .today || (section == .history && chosenDay != nil)) }
     var headline:String {
-        if searching {return "搜索结果"}
-        if section == .history && chosenDay != nil {return "往期简报"}
-        if section == .today, let issue, !issue.localToday {return "最近简报"}
-        return section.title
+        if searching {return ui("搜索结果","Search Results")}
+        if section == .history && chosenDay != nil {return ui("往期简报","Archive")}
+        if section == .today, let issue, !issue.localToday {return ui("最近简报","Latest Brief")}
+        return section.title(ui)
     }
     func sync(force:Bool=false) {
         apiEnabled=files.has(files.flag)
@@ -123,9 +169,9 @@ final class Reader:ObservableObject {
             if let chosenDay, !library.issues.contains(where:{$0.day==chosenDay}) {self.chosenDay=nil}
             self.library=library
             self.lastChange=try? files.history.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate
-            trouble=nil
+            historyError=false
         } catch {
-            trouble="暂时无法读取简报，请检查本机数据目录。"
+            historyError=true
         }
     }
     func start() {
@@ -146,7 +192,7 @@ final class Reader:ObservableObject {
     }
     func reload() {
         sync(force:true)
-        show(trouble ?? "已同步本机最新简报")
+        show(trouble ?? ui("已同步本机最新简报","Local brief reloaded"))
     }
     func show(_ text:String) {
         toastTask?.cancel(); toast=text
@@ -182,26 +228,26 @@ final class Reader:ObservableObject {
     }
     func toggle(_ a:Article) {
         let saved=reading.saved(a)
-        if change({$0.toggle(a)}) && story==nil {show(saved ? "已取消收藏" : "已加入我的收藏")}
+        if change({$0.toggle(a)}) && story==nil {show(saved ? ui("已取消收藏","Removed from Saved") : ui("已加入我的收藏","Added to Saved"))}
     }
     @discardableResult func change(_ block:(inout Reading)->Void) -> Bool {
-        guard !readingError else { show("阅读记录暂时无法读取，原文件已保留");return false }
+        guard !readingError else { show(ui("阅读记录暂时无法读取，原文件已保留","Couldn’t read your history. The original file is intact."));return false }
         var copy=reading
         block(&copy)
         do {
             if !preview {try copy.write(files.reading)}
             reading=copy
             return true
-        } catch { show("保存失败，请检查文件夹权限");return false }
+        } catch { show(ui("保存失败，请检查文件夹权限","Couldn’t save. Check folder permissions."));return false }
     }
     func open(_ url:URL?) {
         guard !preview,let url, url.scheme == "https",url.host != nil, url.user == nil, url.password == nil else {return}
-        if !NSWorkspace.shared.open(url) {show("系统未能打开链接")}
+        if !NSWorkspace.shared.open(url) {show(ui("系统未能打开链接","Couldn’t open this link"))}
     }
     func copyURL(_ url:URL?) {
         guard !preview,let url else {return}
         NSPasteboard.general.clearContents()
-        show(NSPasteboard.general.setString(url.absoluteString,forType:.string) ? "已复制原文链接" : "无法复制链接")
+        show(NSPasteboard.general.setString(url.absoluteString,forType:.string) ? ui("已复制原文链接","Source link copied") : ui("无法复制链接","Couldn’t copy this link"))
     }
     func scheduleStatus() {
         guard !preview, !observing else {return}
@@ -229,7 +275,11 @@ final class Reader:ObservableObject {
         let config=NSWorkspace.OpenConfiguration()
         config.activates=true
         NSWorkspace.shared.openApplication(at:url,configuration:config) { [weak self] _,error in
-            if error != nil { Task { @MainActor in self?.show("无法打开设置工具，请检查安装位置") } }
+            guard error != nil else {return}
+            Task { @MainActor in
+                guard let self else {return}
+                self.show(self.ui("无法打开设置工具，请检查安装位置","Couldn’t open the helper. Check the installation."))
+            }
         }
     }
     func changeAI(_ active:Bool) {
@@ -238,17 +288,17 @@ final class Reader:ObservableObject {
         do {
             if active && !files.researchApproved {
                 let prompt=NSAlert()
-                prompt.messageText="启用每日分批分析？"
-                prompt.informativeText="每个 UTC 日最多请求 GPT-5.4 mini 10 次，只发送公开资讯。请先核对项目用量和费用。模型调用可能消耗 API 余额。"
-                prompt.addButton(withTitle:"启用分析")
-                prompt.addButton(withTitle:"取消")
+                prompt.messageText=ui("启用每日分批分析？","Enable daily analysis?")
+                prompt.informativeText=ui("每个 UTC 日最多请求 GPT-5.4 mini 10 次，只发送公开资讯。请先核对项目用量和费用。模型调用可能消耗 API 余额。","Up to 10 GPT-5.4 mini requests per UTC day using public sources only. Check your project usage and pricing. Requests may use your API balance.")
+                prompt.addButton(withTitle:ui("启用分析","Enable"))
+                prompt.addButton(withTitle:ui("取消","Cancel"))
                 guard prompt.runModal() == .alertFirstButtonReturn else {return}
                 try Data("shared-mini-v1".utf8).write(to:files.approval,options:.atomic)
             }
             try files.set(files.paused,!active)
             paused = !active
-            show(active ? "将在下次更新时生成导读" : "已暂停导读，仍会抓取公开资讯")
-        } catch {show("无法保存导读设置")}
+            show(active ? ui("将在下次更新时生成导读","Analysis starts with the next update") : ui("已暂停导读，仍会抓取公开资讯","Analysis paused. Public feeds will still update."))
+        } catch {show(ui("无法保存导读设置","Couldn’t save the analysis setting"))}
     }
     func checkPermission(firstLaunch:Bool=false) async {
         guard !preview,!permissionBusy else{return}
@@ -272,13 +322,13 @@ final class Reader:ObservableObject {
                     auth=await center.notificationSettings().authorizationStatus
                 }
                 if !authorized {
-                    show("需要在 macOS 通知设置中允许晨线发送通知")
+                    show(ui("需要在 macOS 通知设置中允许晨线发送通知","Allow notifications for MorningLine in System Settings."))
                     return
                 }
             }
             try files.set(files.reminder,enabled)
             reminders=enabled
-        } catch {show("未能启用通知，请检查系统设置")}
+        } catch {show(ui("未能启用通知，请检查系统设置","Couldn’t enable notifications. Check System Settings."))}
     }
     func notificationSettings() {
         if !preview, let url=URL(string:"x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=local.MorningLine.Reader") {

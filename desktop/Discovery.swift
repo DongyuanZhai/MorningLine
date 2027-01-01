@@ -7,6 +7,21 @@ struct Signal:Codable,Identifiable {
     var name,analysis:String
     var refs:[String]
     var id:String {name+refs.joined()}
+
+    // A topic label is useful even if the Chinese commentary has no translation.
+    func topicLabel(in issue:Edition)->String {
+        let related=refs.compactMap { key in issue.items.first{$0.id == key} }
+        var counts=[String:Int]()
+        for article in related {
+            for tag in Set(article.tags) {counts[tag,default:0]+=1}
+        }
+        let ordered=counts.keys.sorted{
+            counts[$0] == counts[$1] ? $0 < $1:counts[$0,default:0] > counts[$1,default:0]
+        }
+        let labels=ordered.map(ReaderLanguage.en.label).filter{!$0.hasHan}
+        let title=labels.prefix(2).joined(separator:" · ")
+        return title.isEmpty ? ReaderLanguage.en.count(related.count,"related article"):title
+    }
 }
 struct Topic:Codable,Identifiable {
     var name:String
@@ -16,14 +31,14 @@ struct Topic:Codable,Identifiable {
 }
 struct Coverage:Codable {
     var english,chinese,papers,projects:Int
-    var text:String { "英文资讯已配中文摘要 \(chinese)/\(english)   ·   论文解读 \(papers) 篇   ·   项目分析 \(projects) 个" }
+    func text(_ ui:ReaderLanguage)->String { ui("英文资讯已配中文摘要 \(chinese)/\(english)   ·   论文解读 \(papers) 篇   ·   项目分析 \(projects) 个","Chinese summaries \(chinese)/\(english)   ·   Papers \(papers)   ·   Projects \(projects)") }
 }
 struct Report:Codable {
     var attempts,successful,planned,tokens:Int
     var completeUsage:Bool
-    var label:String {
-        let amount=(completeUsage ? "" : "已知 ")+tokens.formatted()+" tokens"
-        return "本期 \(attempts) 次请求，\(successful) 次完成   ·   "+amount
+    func label(_ ui:ReaderLanguage)->String {
+        let amount=(completeUsage ? "" : ui("已知 ","at least "))+tokens.formatted()+" tokens"
+        return ui("本期 \(attempts) 次请求，\(successful) 次完成   ·   ","\(successful) of \(ui.count(attempts,"request")) completed   ·   ")+amount
     }
 }
 struct Suggestion:Identifiable {
@@ -52,7 +67,7 @@ struct Personal {
             }
         }
     }
-    static func recommendations(_ edition:Edition,reading:Reading)->[Suggestion] {
+    static func recommendations(_ edition:Edition,reading:Reading,ui:ReaderLanguage = .zh)->[Suggestion] {
         let interests=reading.interests ?? defaults
         let read=Set(reading.read)
         let saved=Set(reading.saved.map(\.id))
@@ -65,14 +80,16 @@ struct Personal {
             guard !matches.isEmpty || affinity != nil else {continue}
             var reasons=[String]()
             if !matches.isEmpty {
-                reasons.append("因为你关注"+matches.prefix(2).map{"「"+$0+"」"}.joined(separator:"和"))
+                let topics=matches.prefix(2).map(ui.label)
+                reasons.append(ui("因为你关注"+topics.map{"「"+$0+"」"}.joined(separator:"和"),
+                                  "You follow "+topics.joined(separator:" and ")))
             }
             if let affinity, !matches.prefix(2).contains(affinity) {
-                reasons.append("与你收藏的「"+affinity+"」相关")
+                reasons.append(ui("与你收藏的「"+affinity+"」相关","Related to your saved articles on "+ui.label(affinity)))
             }
             let points=matches.count*5 + (affinity != nil ? 3:0) + (a.insight != nil ? 2:0)
                 + (valid.contains(a.source) ? 4:0) - (read.contains(a.id) ? 3:0) - (saved.contains(a.id) ? 4:0)
-            let suggestion=Suggestion(article:a,reason:reasons.joined(separator:"，"))
+            let suggestion=Suggestion(article:a,reason:reasons.joined(separator:ui("，"," · ")))
             scored.append((index,points,suggestion))
         }
         scored.sort{l,r in l.points == r.points ? l.index<r.index:l.points>r.points}

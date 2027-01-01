@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct WeeklyChart:View {
+    @EnvironmentObject var model:Reader
     let days:[TopicDay]
     let name:String
     @Binding var selection:String?
@@ -13,12 +14,12 @@ struct WeeklyChart:View {
     var body:some View {
         VStack(alignment:.leading,spacing:12) {
             HStack(alignment:.firstTextBaseline,spacing:9) {
-                Text(name).symbol(17,.semibold).foregroundStyle(Color.ink).lineLimit(1)
-                Text("近 7 天").symbol(12,.medium).foregroundStyle(Color.note)
+                Text(model.ui.label(name)).symbol(17,.semibold).foregroundStyle(Color.ink).lineLimit(1)
+                Text(model.ui("近 7 天","7 days")).symbol(12,.medium).foregroundStyle(Color.note)
                 Spacer(minLength:0)
                 if let point=current, let value=point.count {
                     Text(point.label).symbol(12).foregroundStyle(Color.note)
-                    Text("\(value) 条").symbol(16,.semibold).monospacedDigit().foregroundStyle(Color.sea)
+                    Text(model.ui("\(value) 条","\(model.ui.count(value,"item"))")).symbol(16,.semibold).monospacedDigit().foregroundStyle(Color.sea)
                 }
             }
             GeometryReader { geo in
@@ -70,36 +71,37 @@ struct WeeklyChart:View {
                                 }.frame(width:w,height:h+32,alignment:.top)
                                     .background(focus ? Color.sea.opacity(0.055):Color.clear,in:RoundedRectangle(cornerRadius:9))
                             }.buttonStyle(Press()).disabled(day.count==nil || !interactive)
-                                .accessibilityLabel(day.id+" "+(day.count.map{"\($0) 条"} ?? "没有记录"))
+                                .accessibilityLabel(day.id+" "+(day.count.map{model.ui("\($0) 条","\(model.ui.count($0,"item"))")} ?? model.ui("没有记录","No data")))
                                 .accessibilityAddTraits(focus ? .isSelected:[])
                         }
                     }
                 }
             }.frame(height:interactive ? 152:110)
-            Text(sampleSize < days.count ? "已收录 \(sampleSize) 天，短横线表示当天没有采集记录。" : "仅统计成功更新的来源，同一篇文章可属于多个主题。")
+            Text(sampleSize < days.count ? model.ui("已收录 \(sampleSize) 天，短横线表示当天没有采集记录。","Data for \(model.ui.count(sampleSize,"day")). A dash marks missing data.") : model.ui("仅统计成功更新的来源，同一篇文章可属于多个主题。","Counts include refreshed feeds only. One article may match several topics."))
                 .symbol(12,.regular).foregroundStyle(Color.note).lineSpacing(3).fixedSize(horizontal:false,vertical:true)
         }.padding(18).animation(reduced ? nil:.easeInOut(duration:0.16),value:selection)
     }
 }
 
 struct TopicGraph:View {
+    @EnvironmentObject var model:Reader
     let topics:[Topic]
     let active:String
     let pick:(String)->Void
     var body:some View {
         let peak=CGFloat(max(1,topics.map(\.count).max() ?? 0))
         VStack(alignment:.leading,spacing:3) {
-            Text("本期高频主题").symbol(16.5,.semibold).foregroundStyle(Color.ink)
+            Text(model.ui("本期高频主题","Top topics")).symbol(16.5,.semibold).foregroundStyle(Color.ink)
                 .padding(.horizontal,9).padding(.bottom,8)
             ForEach(topics) { topic in
                 let selected=active==topic.name
                 Button{pick(topic.name)} label:{
                     VStack(spacing:7) {
                         HStack(spacing:8) {
-                            Text(topic.name).symbol(13,selected ? .semibold:.medium)
+                            Text(model.ui.label(topic.name)).symbol(13,selected ? .semibold:.medium)
                                 .foregroundStyle(selected ? Color.sea:Color.ink)
                             Spacer(minLength:0)
-                            Text("\(topic.count) 条").symbol(12,.regular).foregroundStyle(Color.quiet)
+                            Text(model.ui("\(topic.count) 条","\(topic.count)")).symbol(12,.regular).foregroundStyle(Color.quiet)
                             if let previous=topic.previous {
                                 let difference=topic.count-previous
                                 Text(difference>0 ? "+\(difference)":"\(difference)").symbol(11.5,.medium)
@@ -116,7 +118,7 @@ struct TopicGraph:View {
                     }.padding(9).background(selected ? Color.sea.opacity(0.075):.clear,in:RoundedRectangle(cornerRadius:9))
                 }.buttonStyle(Press()).accessibilityAddTraits(selected ? .isSelected:[])
             }
-            Text(topics.first?.previous == nil ? "选择主题查看相关文章。":"数字显示与上期相比的条目变化。")
+            Text(topics.first?.previous == nil ? model.ui("选择主题查看相关文章。","Select a topic to see its articles."):model.ui("数字显示与上期相比的条目变化。","Changes are relative to the previous edition."))
                 .symbol(12,.regular).lineSpacing(3).foregroundStyle(Color.note).padding(9)
         }.padding(10).padding(.top,7).panel()
     }
@@ -148,7 +150,7 @@ struct SignalPage:View {
                                 ForEach(topics) { topic in
                                     Button{select(topic.name)} label:{
                                         HStack(spacing:5) {
-                                            Text(topic.name).symbol(12.5,.medium)
+                                            Text(model.ui.label(topic.name)).symbol(12.5,.medium)
                                             Text("\(topic.count)").symbol(11.5)
                                             if let old=topic.previous {
                                                 let diff=topic.count-old
@@ -167,17 +169,17 @@ struct SignalPage:View {
                 if filter != nil || selectedDay != nil {
                     let entries=point?.matches ?? []
                     HStack {
-                        Text((point?.label ?? "")+" · "+(name ?? "")+" · \(entries.count) 条").symbol(16,.semibold).foregroundStyle(Color.ink)
+                        Text((point?.label ?? "")+" · "+model.ui.label(name ?? "")+model.ui(" · \(entries.count) 条"," · \(model.ui.count(entries.count,"item"))")).symbol(16,.semibold).foregroundStyle(Color.ink)
                         Spacer()
-                        ActionButton(title:"返回趋势观察",icon:"arrow.uturn.backward") {filter=nil;selectedDay=nil}
+                        ActionButton(title:model.ui("返回趋势观察","Back to trends"),icon:"arrow.uturn.backward") {filter=nil;selectedDay=nil}
                     }
                     NewsList(items:entries,pool:entries)
                     if entries.isEmpty {
-                        NoItems(symbol:"tray",title:"当日没有这个主题的文章",note:"可以切换日期或选择其他主题。").panel()
+                        NoItems(symbol:"tray",title:model.ui("当日没有这个主题的文章","No articles for this day"),note:model.ui("可以切换日期或选择其他主题。","Choose a different date or topic.")).panel()
                     }
                 } else {
                     if signals.isEmpty {
-                        NoItems(symbol:"chart.line.uptrend.xyaxis",title:"本期暂无综合观察",note:"材料不足或分析未完成时，保留本机主题统计。").panel()
+                        NoItems(symbol:"chart.line.uptrend.xyaxis",title:model.ui("本期暂无综合观察","No trend notes this time"),note:model.ui("材料不足或分析未完成时，保留本机主题统计。","Local topic counts are available even when analysis is incomplete.")).panel()
                     }
                     ForEach(Array(signals.enumerated()),id:\.offset){ j,s in
                         SignalCard(issue:issue,signal:s,position:j+1).id(s.id)

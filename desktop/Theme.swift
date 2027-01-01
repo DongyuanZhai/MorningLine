@@ -152,30 +152,32 @@ struct Bookmark:View {
     var onArt:Bool=false
     var body:some View {
         let on=model.reading.saved(item)
-        CircleTool(icon:on ? "bookmark.fill":"bookmark",name:on ? "取消收藏":"收藏",
+        CircleTool(icon:on ? "bookmark.fill":"bookmark",name:on ? model.ui("取消收藏","Remove bookmark"):model.ui("收藏","Bookmark"),
                    tint:onArt || on ? .sea:.note,
                    base:onArt && !glass ? Color.tile.opacity(0.90):Color.clear,size:32) {model.toggle(item)}
             .readerGlass(onArt && glass,in:Circle(),interactive:!reduced)
     }
 }
 struct RepoGain:View {
+    @EnvironmentObject var model:Reader
     let count:Int
     var body:some View {
-        Text("星标 +\(count)").monospacedDigit().fixedSize()
-            .help("采集当天的新增星标")
+        Text(model.ui("星标 +\(count)","+\(count) stars")).monospacedDigit().fixedSize()
+            .help(model.ui("采集当天的新增星标","Stars gained on the day of collection"))
     }
 }
 struct InfoLine:View {
+    @EnvironmentObject var model:Reader
     let item:Article
     var body:some View {
         HStack(spacing:8) {
-            Text(item.section.title).symbol(11.5,.semibold).foregroundStyle(item.section.tint)
+            Text(item.section.title(model.ui)).symbol(11.5,.semibold).foregroundStyle(item.section.tint)
                 .padding(.horizontal,7).padding(.vertical,3).background(item.section.tint.opacity(0.09),in:RoundedRectangle(cornerRadius:5))
-            Text(item.sourceTitle).lineLimit(1)
+            Text(model.ui.label(item.sourceTitle)).lineLimit(1)
             Circle().fill(Color.note.opacity(0.6)).frame(width:2.5,height:2.5)
             Text(item.shortTime).monospacedDigit().fixedSize()
             if item.ai==true {
-                Text(SectionID.picks.title).foregroundStyle(Color.sea).fixedSize()
+                Text(SectionID.picks.title(model.ui)).foregroundStyle(Color.sea).fixedSize()
             }
             if let stars=item.stars {RepoGain(count:stars).foregroundStyle(Color.active)}
             if let votes=item.votes {Label("\(votes)","arrowtriangle.up.fill").foregroundStyle(item.section.tint)}

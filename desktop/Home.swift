@@ -33,6 +33,7 @@ struct Hero:View {
     let width:CGFloat
     let height:CGFloat
     var body:some View {
+        let story=model.copy(for:article)
         let narrow = width < 495
         let dark = scheme == .dark
         let pad:CGFloat = narrow ? 18:23
@@ -51,30 +52,30 @@ struct Hero:View {
                 .accessibilityHidden(true)
             VStack(alignment:.leading,spacing:0) {
                 HStack(spacing:7) {
-                    Text(article.ai==true ? SectionID.picks.title:"本期焦点").symbol(12.5,.semibold).fixedSize()
+                    Text(article.ai==true ? SectionID.picks.title(model.ui):model.ui("本期焦点","Featured")).symbol(12.5,.semibold).fixedSize()
                     Text("·").foregroundStyle(Color.note)
-                    Text(article.sourceTitle).symbol(12).foregroundStyle(Color.quiet).lineLimit(1)
+                    Text(model.ui.label(article.sourceTitle)).symbol(12).foregroundStyle(Color.quiet).lineLimit(1)
                 }.foregroundStyle(Color.sea)
                 Spacer(minLength:6)
-                Text(verbatim:article.displayTitle).symbol(narrow ? 19:23,.semibold)
+                Text(verbatim:story.title).symbol(narrow ? 19:23,.semibold)
                     .lineLimit(2).minimumScaleFactor(0.85).lineSpacing(2)
                     .foregroundStyle(over ? Color.sea:Color.ink)
                     .fixedSize(horizontal:false,vertical:true).layoutPriority(2)
-                if !article.body.isEmpty && !model.compact {
-                    Text(verbatim:article.body).symbol(narrow ? 12:13,.regular)
+                if !story.text.isEmpty && !model.compact {
+                    Text(verbatim:story.text).symbol(narrow ? 12:13,.regular)
                         .lineLimit(2).lineSpacing(3).foregroundStyle(Color.quiet)
                         .padding(.top,7)
                 }
                 Spacer(minLength:8)
                 HStack(spacing:7) {
-                    Text("阅读详情").symbol(13,.semibold)
+                    Text(model.ui("阅读详情","Read more")).symbol(13,.semibold)
                     Image(systemName:"arrow.right").symbol(12,.semibold)
                 }.foregroundStyle(.white).frame(width:104,height:34)
                     .actionSurface(primary:true,glass:glass,highlighted:over,interactive:false)
             }.frame(width:width*0.59-pad,alignment:.leading)
                 .padding(.vertical,vertical).padding(.leading,pad).accessibilityHidden(true)
             Button {model.previewArticle(article)} label:{Color.clear.contentShape(Rectangle())}
-                .buttonStyle(Press()).accessibilityLabel("阅读详情，"+article.displayTitle+"，"+article.sourceTitle)
+                .buttonStyle(Press()).accessibilityLabel(model.ui("阅读详情，","Read more, ")+story.title+"，"+article.sourceTitle)
                 .contextMenu {ArticleMenu(article:article)}
             Bookmark(item:article,onArt:true)
                 .padding(.leading,pad+114).padding(.bottom,vertical+1)
@@ -101,11 +102,11 @@ struct Headline:View {
             VStack(alignment:.leading,spacing:8) {
                 HStack(spacing:6) {
                     Image(systemName:item.section.icon).symbol(11.5,.semibold)
-                    Text(item.section.title).symbol(11.5,.semibold).fixedSize()
+                    Text(item.section.title(model.ui)).symbol(11.5,.semibold).fixedSize()
                     Text("·").foregroundStyle(Color.note)
-                    Text(item.sourceTitle).symbol(11.5,.regular).foregroundStyle(Color.note).lineLimit(1)
+                    Text(model.ui.label(item.sourceTitle)).symbol(11.5,.regular).foregroundStyle(Color.note).lineLimit(1)
                 }.foregroundStyle(tint)
-                Text(verbatim:item.displayTitle).symbol(width<280 ? 14:15.5,.medium)
+                Text(verbatim:model.copy(for:item).title).symbol(width<280 ? 14:15.5,.medium)
                     .lineLimit(2).lineSpacing(2).foregroundStyle(over ? tint:Color.ink)
                     .fixedSize(horizontal:false,vertical:true)
             }.multilineTextAlignment(.leading)
@@ -124,12 +125,12 @@ struct ArticleMenu:View {
     let article:Article
     var body:some View {
         let read=model.reading.read.contains(article.id)
-        Button("阅读详情"){model.previewArticle(article)}
-        Button(model.reading.saved(article) ? "取消收藏":"收藏"){model.toggle(article)}
-        Button(read ? "标为未读":"标为已读"){model.change{$0.mark(article,read:!read)}}
+        Button(model.ui("阅读详情","Read more")){model.previewArticle(article)}
+        Button(model.reading.saved(article) ? model.ui("取消收藏","Remove bookmark"):model.ui("收藏","Bookmark")){model.toggle(article)}
+        Button(read ? model.ui("标为未读","Mark as unread"):model.ui("标为已读","Mark as read")){model.change{$0.mark(article,read:!read)}}
         Divider()
-        Button("在浏览器打开原文"){model.open(article.link)}.disabled(article.link==nil)
-        Button("复制原文链接"){model.copyURL(article.link)}.disabled(article.link==nil)
+        Button(model.ui("在浏览器打开原文","Open original in browser")){model.open(article.link)}.disabled(article.link==nil)
+        Button(model.ui("复制原文链接","Copy source link")){model.copyURL(article.link)}.disabled(article.link==nil)
     }
 }
 
@@ -140,17 +141,18 @@ struct NewsRow:View {
     var pool:[Article]?=nil
     @ViewState private var hover=false
     var body:some View {
+        let story=model.copy(for:article)
         let read=model.reading.read.contains(article.id)
         let compact=model.compact
         HStack(alignment:.top,spacing:4) {
             Button { model.previewArticle(article,among:pool) } label:{
                 VStack(alignment:.leading,spacing:compact ? 5:7) {
                     InfoLine(item:article)
-                    Text(verbatim:article.displayTitle).symbol(compact ? 15:16.5,.medium)
+                    Text(verbatim:story.title).symbol(compact ? 15:16.5,.medium)
                         .foregroundStyle(hover ? Color.sea:(read ? Color.note:Color.ink))
                         .lineLimit(2).lineSpacing(2).fixedSize(horizontal:false,vertical:true)
-                    if !compact && !article.body.isEmpty {
-                        Text(verbatim:article.body).symbol(13.5,.regular).foregroundStyle(Color.quiet)
+                    if !compact && !story.text.isEmpty {
+                        Text(verbatim:story.text).symbol(13.5,.regular).foregroundStyle(Color.quiet)
                             .lineLimit(2).lineSpacing(3).fixedSize(horizontal:false,vertical:true)
                     }
                     if let reason {
@@ -158,13 +160,13 @@ struct NewsRow:View {
                             Image(systemName:"scope").symbol(11,.semibold)
                             Text(verbatim:reason).symbol(12).lineLimit(2)
                         }.foregroundStyle(Color.sea)
-                    } else if !compact && article.kind=="code" && article.headline != nil {
+                    } else if !compact && article.kind=="code" && article.title != story.title {
                         Text(verbatim:article.title).font(.system(size:12,design:.monospaced))
                             .foregroundStyle(article.section.tint).lineLimit(1)
                     }
                 }.multilineTextAlignment(.leading).padding(.vertical,compact ? 10:15)
                     .frame(maxWidth:.infinity,alignment:.leading)
-            }.buttonStyle(Press()).accessibilityValue(read ? "已读":"未读")
+            }.buttonStyle(Press()).accessibilityValue(read ? model.ui("已读","Read"):model.ui("未读","Unread"))
             Bookmark(item:article).padding(.top,compact ? 4:9)
         }.padding(.leading,19).padding(.trailing,10)
             .background(hover ? Color.sea.opacity(0.048):.clear)
@@ -185,10 +187,10 @@ struct Rankings:View {
             VStack(alignment:.leading,spacing:0) {
                 HStack(spacing:7) {
                     Image(systemName:repos ? "chart.line.uptrend.xyaxis":"doc.text").symbol(15,.semibold).foregroundStyle(Color.sea)
-                    Text(repos ? "GitHub 趋势":"热门论文").symbol(16,.semibold)
+                    Text(repos ? model.ui("GitHub 趋势","Trending on GitHub"):model.ui("热门论文","Top papers")).symbol(16,.semibold)
                     Spacer()
                     Button{model.navigate(category,day:model.chosenDay)} label:{Image(systemName:"arrow.up.right").symbol(13).foregroundStyle(Color.note).padding(4)}
-                        .buttonStyle(Press()).help("查看全部"+category.title).accessibilityLabel("查看全部"+category.title)
+                        .buttonStyle(Press()).help(model.ui("查看全部","View all ")+category.title(model.ui)).accessibilityLabel(model.ui("查看全部","View all ")+category.title(model.ui))
                 }.foregroundStyle(Color.ink).padding(.bottom,10)
                 ForEach(Array(rows.enumerated()),id:\.element.id) { n,a in
                     if n>0 { Divider().opacity(0.5) }
@@ -209,7 +211,7 @@ struct RankRow:View {
                 Text(String(format:"%02d",place)).font(.system(size:12,weight:.semibold,design:.rounded).monospacedDigit())
                     .foregroundStyle(place<4 ? Color.sea:Color.note).padding(.top,1)
                 VStack(alignment:.leading,spacing:6) {
-                    Text(verbatim:article.kind=="code" ? article.title:article.displayTitle).symbol(13.5,.medium).foregroundStyle(over ? Color.sea:Color.ink)
+                    Text(verbatim:article.kind=="code" ? article.title:model.copy(for:article).title).symbol(13.5,.medium).foregroundStyle(over ? Color.sea:Color.ink)
                         .multilineTextAlignment(.leading).lineLimit(2).fixedSize(horizontal:false,vertical:true)
                     HStack(spacing:5) {
                         if article.kind=="code" {
@@ -222,9 +224,9 @@ struct RankRow:View {
                                 RepoGain(count:stars)
                             }
                         } else {
-                            Text(article.ref != nil ? "arXiv" : article.sourceTitle).lineLimit(1)
+                            Text(article.ref != nil ? "arXiv" : model.ui.label(article.sourceTitle)).lineLimit(1)
                             Spacer()
-                            if let votes=article.votes {Text("\(votes) 票")}
+                            if let votes=article.votes {Text(model.ui("\(votes) 票","\(model.ui.count(votes,"vote"))"))}
                         }
                     }.foregroundStyle(Color.note).symbol(11.5)
                 }.frame(maxWidth:.infinity,alignment:.leading)

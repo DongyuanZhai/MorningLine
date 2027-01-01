@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import UserNotifications
 
@@ -26,16 +27,22 @@ import UserNotifications
     }
 }
 @MainActor final class MorningDelegate:NSObject,NSApplicationDelegate,UNUserNotificationCenterDelegate,NSMenuItemValidation {
+    private var languageChanges:AnyCancellable?
     let model=Reader()
     var window:NSWindow!
     func applicationDidFinishLaunching(_ n:Notification) {
         NSApp.appearance=model.appearance.native
         UNUserNotificationCenter.current().delegate=self
         NSApp.mainMenu=menu()
+        languageChanges=model.$ui.dropFirst().receive(on:RunLoop.main).sink { [weak self] language in
+            guard let self else {return}
+            self.window.title=language("晨线","MorningLine")
+            NSApp.mainMenu=self.menu()
+        }
         let screen=NSScreen.main?.visibleFrame.size ?? CGSize(width:1440,height:920)
         let size=NSSize(width:min(1270,max(915,screen.width-98)),height:min(858,max(630,screen.height-64)))
         window=NSWindow(contentRect:NSRect(origin:.zero,size:size),styleMask:[.titled,.closable,.resizable,.miniaturizable,.fullSizeContentView],backing:.buffered,defer:false)
-        window.title="晨线"
+        window.title=model.ui("晨线","MorningLine")
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent=true
         window.isOpaque=false
@@ -79,6 +86,7 @@ import UserNotifications
     @objc func reload(){model.reload()}
     @objc func sources(){if model.issue != nil {model.info=true}}
     @objc func sidebar(){model.collapsed.toggle()}
+    @objc func switchLanguage(){model.ui=model.ui.other}
     @objc func density(){model.compact.toggle()}
     @objc func previous(){model.step(-1)}
     @objc func next(){model.step(1)}
@@ -115,48 +123,50 @@ import UserNotifications
             m.addItem(withTitle:name,action:sel,keyEquivalent:key).target=target
         }
         func page(_ m:NSMenu,_ p:SectionID,_ key:String) {
-            let link=m.addItem(withTitle:p.title,action:#selector(destination(_:)),keyEquivalent:key)
+            let link=m.addItem(withTitle:p.title(model.ui),action:#selector(destination(_:)),keyEquivalent:key)
             link.target=self
             link.representedObject=p.rawValue
         }
-        let app=submenu("晨线")
-        item(app,"关于晨线",#selector(NSApplication.orderFrontStandardAboutPanel(_:)),"")
+        let app=submenu(model.ui("晨线","MorningLine"))
+        item(app,model.ui("关于晨线","About MorningLine"),#selector(NSApplication.orderFrontStandardAboutPanel(_:)),"")
         app.addItem(.separator())
         page(app,.preferences,",")
+        item(app,model.ui("Switch to English","切换为中文"),#selector(switchLanguage),"l",self)
+        app.items.last?.keyEquivalentModifierMask = [.option,.command]
         app.addItem(.separator())
-        item(app,"隐藏晨线",#selector(NSApplication.hide(_:)),"h")
-        item(app,"退出晨线",#selector(NSApplication.terminate(_:)),"q")
-        let edit=submenu("编辑")
-        item(edit,"撤销",Selector(("undo:")),"z")
-        item(edit,"重做",Selector(("redo:")),"Z")
+        item(app,model.ui("隐藏晨线","Hide MorningLine"),#selector(NSApplication.hide(_:)),"h")
+        item(app,model.ui("退出晨线","Quit MorningLine"),#selector(NSApplication.terminate(_:)),"q")
+        let edit=submenu(model.ui("编辑","Edit"))
+        item(edit,model.ui("撤销","Undo"),Selector(("undo:")),"z")
+        item(edit,model.ui("重做","Redo"),Selector(("redo:")),"Z")
         edit.addItem(.separator())
-        item(edit,"剪切",#selector(NSText.cut(_:)),"x")
-        item(edit,"拷贝",#selector(NSText.copy(_:)),"c")
-        item(edit,"粘贴",#selector(NSText.paste(_:)),"v")
-        item(edit,"全选",#selector(NSText.selectAll(_:)),"a")
+        item(edit,model.ui("剪切","Cut"),#selector(NSText.cut(_:)),"x")
+        item(edit,model.ui("拷贝","Copy"),#selector(NSText.copy(_:)),"c")
+        item(edit,model.ui("粘贴","Paste"),#selector(NSText.paste(_:)),"v")
+        item(edit,model.ui("全选","Select All"),#selector(NSText.selectAll(_:)),"a")
         edit.addItem(.separator())
-        item(edit,"搜索全部情报",#selector(find),"f",self)
-        let go=submenu("浏览")
+        item(edit,model.ui("搜索全部情报","Search all"),#selector(find),"f",self)
+        let go=submenu(model.ui("浏览","Browse"))
         for (n,p) in SectionID.allCases.dropLast().enumerated() {page(go,p,String((n+1)%10))}
         go.addItem(.separator())
-        item(go,"同步本机简报",#selector(reload),"r",self)
-        item(go,"来源与更新",#selector(sources),"i",self)
+        item(go,model.ui("同步本机简报","Reload Local Brief"),#selector(reload),"r",self)
+        item(go,model.ui("来源与更新","Sources & Updates"),#selector(sources),"i",self)
         go.addItem(.separator())
-        item(go,"收起或展开侧边栏",#selector(sidebar),"s",self)
+        item(go,model.ui("收起或展开侧边栏","Toggle Sidebar"),#selector(sidebar),"s",self)
         go.items.last?.keyEquivalentModifierMask = [.option,.command]
-        item(go,"切换列表密度",#selector(density),"L",self)
+        item(go,model.ui("切换列表密度","Toggle List Density"),#selector(density),"L",self)
         go.items.last?.keyEquivalentModifierMask = [.shift,.command]
-        let reading=submenu("阅读")
-        item(reading,"上一篇",#selector(previous),"[",self)
-        item(reading,"下一篇",#selector(next),"]",self)
-        item(reading,"收藏或取消收藏",#selector(bookmark),"d",self)
-        item(reading,"打开原文",#selector(original),"o",self)
-        item(reading,"返回列表",#selector(cancelReading),"\u{1b}",self)
+        let reading=submenu(model.ui("阅读","Reading"))
+        item(reading,model.ui("上一篇","Previous Article"),#selector(previous),"[",self)
+        item(reading,model.ui("下一篇","Next Article"),#selector(next),"]",self)
+        item(reading,model.ui("收藏或取消收藏","Toggle Bookmark"),#selector(bookmark),"d",self)
+        item(reading,model.ui("打开原文","Open Original"),#selector(original),"o",self)
+        item(reading,model.ui("返回列表","Back to List"),#selector(cancelReading),"\u{1b}",self)
         reading.items.last?.keyEquivalentModifierMask = []
-        let window=submenu("窗口")
-        item(window,"最小化",#selector(NSWindow.performMiniaturize(_:)),"m")
-        item(window,"缩放",#selector(NSWindow.performZoom(_:)),"")
-        item(window,"关闭",#selector(closeWindow),"w",self)
+        let window=submenu(model.ui("窗口","Window"))
+        item(window,model.ui("最小化","Minimize"),#selector(NSWindow.performMiniaturize(_:)),"m")
+        item(window,model.ui("缩放","Zoom"),#selector(NSWindow.performZoom(_:)),"")
+        item(window,model.ui("关闭","Close"),#selector(closeWindow),"w",self)
         window.addItem(.separator())
         NSApp.windowsMenu=window
         return root

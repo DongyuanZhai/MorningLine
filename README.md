@@ -4,14 +4,20 @@
 
 <h1 align="center">MorningLine · 晨线</h1>
 <p align="center"><strong>One morning brief for AI news, papers and open-source tools.</strong></p>
-<p align="center">macOS 14+ · Apple silicon · SwiftUI + Python · Simplified Chinese interface</p>
+<p align="center">macOS 14+ · Apple silicon · SwiftUI + Python · English and Simplified Chinese</p>
 <p align="center"><a href="README.zh-CN.md">中文说明</a> · <a href="#try-the-offline-demo">Offline demo</a> · <a href="#install-on-a-mac">Install</a> · <a href="#privacy-and-cost">Privacy</a></p>
 
-![Daily brief with a lead story, a mixed reading list and trending projects](docs/images/home.png)
+![Daily brief with a lead story, a mixed reading list and trending projects](docs/images/english.png)
 
 MorningLine puts seven public sources in one native Mac reader. Start with a short reading list, follow a trend back to the articles behind it, or save a paper to revisit later. The collector and reader work without an API key. Optional AI analysis adds Chinese summaries and reading notes.
 
-*All screenshots use fictional demo content. The app and its generated brief are in Simplified Chinese.*
+*All screenshots use fictional demo content.*
+
+**Switch languages.** Click **EN** or **中文** in the toolbar or press ⌥⌘L. The reader starts in Simplified Chinese and remembers your choice on this Mac. In an article, **Bilingual** shows the original excerpt alongside the Chinese brief when available. The brief summarizes the source and may omit details. Switching languages makes no OpenAI requests.
+
+**On-device translation.** On macOS 26 or later, builds using Swift 6.2 and the corresponding SDK offer **Settings → On-device translation** for missing text. It is off by default. macOS may ask to download language packs when you enable it. Translations stay in memory. If translation is unavailable, the reader keeps the original text. The standalone key and scheduling helpers and the HTML brief remain in Chinese.
+
+![Original text with a Chinese brief](docs/images/bilingual.png)
 
 ## A morning with MorningLine
 
@@ -60,14 +66,14 @@ The installer verifies all three bundles, refuses to overwrite an existing insta
 open "$HOME/Applications/晨线.app"
 ```
 
-For daily updates, go to **设置 → 定时设置** and enable the background task. The logged-in Mac checks at 08:15 and can catch up hourly through 23:15. A powered-off Mac cannot run the job. Use **⌘I** to inspect the latest source and usage report. **⌘R** reloads the local edition.
+For daily updates, go to **Settings → Schedule** and enable the background task. The logged-in Mac checks at 08:15 and can catch up hourly through 23:15. A powered-off Mac cannot run the job. Use **⌘I** to inspect the latest source and usage report. **⌘R** reloads the local edition.
 
 ## Privacy and cost
 
 - **Local storage.** The reader stores editions, preferences, bookmarks and usage receipts under `~/Library/Application Support/MorningLine/data/`. Treat that folder and the generated HTML as private. The public feeds are contacted directly when refreshing.
-- **Optional analysis.** To enable it, enter your own OpenAI project key in **设置 → 设置密钥**. The helper stores it in the macOS login Keychain. The analysis pipeline sends public titles, descriptions, abstract excerpts, programming languages and derived notes. Personal interests, bookmarks and reading history stay on the Mac.
+- **Optional analysis.** To enable it, enter your own OpenAI project key in **Settings → Set up key**. The helper stores it in the macOS login Keychain. The analysis pipeline sends public titles, descriptions, abstract excerpts, programming languages and derived notes. Personal interests, bookmarks and reading history stay on the Mac.
 - **Usage limits.** The app uses GPT-5.4 mini, stops on the first failed batch and attempts at most 10 requests per UTC day. It reserves headroom against a local 25,000-token budget. API usage may cost money. These limits cannot see other projects or guarantee free usage. See [OpenAI API pricing](https://openai.com/api/pricing/) and [data controls](https://platform.openai.com/settings/organization/data-controls/sharing).
-- **Control.** Turn off **启用 AI 分析** to pause future model requests. Public feeds still refresh. Removing a stored key does not revoke it on the provider's dashboard.
+- **Control.** Turn off **AI analysis** to pause future model requests. Public feeds still refresh. Removing a stored key does not revoke it on the provider's dashboard.
 
 ## Development
 

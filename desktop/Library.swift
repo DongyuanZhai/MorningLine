@@ -3,19 +3,19 @@ import Foundation
 enum SectionID: String, CaseIterable, Identifiable {
     case today, picks, saved, history, news, paper, code, tools, recommended, trends, preferences
     var id: String { rawValue }
-    var title: String {
+    func title(_ ui:ReaderLanguage)->String {
         switch self {
-        case .today: "今日简报"
-        case .picks: "AI 选读"
-        case .saved: "我的收藏"
-        case .history: "往期简报"
-        case .news: "AI 动态"
-        case .paper: "前沿论文"
-        case .code: "开源项目"
-        case .tools: "新工具"
-        case .recommended: "为你推荐"
-        case .trends: "趋势观察"
-        case .preferences: "设置"
+        case .today: ui("今日简报","Daily Brief")
+        case .picks: ui("AI 选读","AI Picks")
+        case .saved: ui("我的收藏","Saved")
+        case .history: ui("往期简报","Archive")
+        case .news: ui("AI 动态","AI News")
+        case .paper: ui("前沿论文","Papers")
+        case .code: ui("开源项目","Open Source")
+        case .tools: ui("新工具","Tools")
+        case .recommended: ui("为你推荐","For You")
+        case .trends: ui("趋势观察","Trends")
+        case .preferences: ui("设置","Settings")
         }
     }
     var icon: String {
@@ -56,8 +56,8 @@ struct Article: Codable, Identifiable, Hashable {
         return valid
     }
     var searchText: String {
-        var fields = [title, displayTitle, body, summary ?? "", lang ?? "", ref ?? "", sourceTitle, section.title, stamp.prefix(10).description]
-        fields += tags
+        var fields = [title, displayTitle, body, summary ?? "", lang ?? "", ref ?? "", sourceTitle, section.title(.zh), section.title(.en), ReaderLanguage.en.label(sourceTitle), stamp.prefix(10).description]
+        fields += tags + tags.map(ReaderLanguage.en.label) + [abstract ?? ""]
         if let info=insight {fields += [info.angle,info.method,info.practice]}
         return fields.joined(separator:" ")
     }
@@ -83,26 +83,26 @@ struct Edition: Codable, Identifiable {
     var id: String { day }
     var front: Article? { items.first{ $0.id == lead } ?? items.first }
     var selected: [Article] { (picks ?? []).compactMap { key in items.first { $0.id == key } } }
-    var dateTitle: String {
+    func dateTitle(_ ui:ReaderLanguage) ->String {
         guard let date = DateFormatter.issue.date(from:day) else { return day }
-        return DateFormatter.longDay.string(from:date)
+        return (ui == .zh ? DateFormatter.longDay:DateFormatter.englishDay).string(from:date)
     }
     var time: String { String(stamp.dropFirst(11).prefix(5)) }
     var localToday: Bool { day == DateFormatter.issue.string(from:Date()) }
     var count: Int { sources.filter(\.ok).count }
-    var status: String {
+    func status(_ ui:ReaderLanguage)->String {
         switch api {
-        case "partial": "部分分析已保存，后续请求已停止"
-        case "budget": "已到本机用量保护线，后续请求已停止"
-        case "unapproved": "未启用分批分析"
-        case "ok": analysis == nil ? "已生成 \(selected.count) 条中文导读" : "精选 \(selected.count) 条资讯，归纳 \(signals?.count ?? 0) 条趋势"
-        case "skipped": "本期请求未完成，已保留本地版"
-        case "paused": "本期已暂停中文导读"
-        case "reserved": "本日已记录请求，不重复调用"
-        case "late": "临近 UTC 换日，已跳过本次请求"
-        case "large": "资料超出长度限制，已跳过"
-        case "empty": "本次没有合适的导读素材"
-        default: "本期使用本地整理"
+        case "partial": ui("部分分析已保存，后续请求已停止","Some notes were saved. Further requests stopped.")
+        case "budget": ui("已到本机用量保护线，后续请求已停止","Local usage limit reached. Further requests stopped.")
+        case "unapproved": ui("未启用分批分析","Batch analysis is off")
+        case "ok": analysis == nil ? ui("已生成 \(selected.count) 条中文导读","Chinese summaries · \(selected.count)") : ui("精选 \(selected.count) 条资讯，归纳 \(signals?.count ?? 0) 条趋势","\(ui.count(selected.count,"pick")) · \(ui.count(signals?.count ?? 0,"trend"))")
+        case "skipped": ui("本期请求未完成，已保留本地版","Analysis incomplete. Local brief available.")
+        case "paused": ui("本期已暂停中文导读","Analysis paused for this edition")
+        case "reserved": ui("本日已记录请求，不重复调用","Today’s request is already logged")
+        case "late": ui("临近 UTC 换日，已跳过本次请求","Skipped near midnight UTC")
+        case "large": ui("资料超出长度限制，已跳过","Skipped due to input length")
+        case "empty": ui("本次没有合适的导读素材","No eligible articles for analysis")
+        default: ui("本期使用本地整理","Compiled locally")
         }
     }
     func category(_ category: SectionID) -> [Article] {
@@ -128,6 +128,7 @@ struct Edition: Codable, Identifiable {
 }
 extension DateFormatter {
     static let issue = { let f=DateFormatter(); f.locale=Locale(identifier:"en_US_POSIX"); f.dateFormat="yyyy-MM-dd"; return f }()
+    static let englishDay = { let f=DateFormatter(); f.locale=Locale(identifier:"en_US"); f.dateFormat="EEE, MMM d, yyyy"; return f }()
     static let longDay = { let f=DateFormatter(); f.locale=Locale(identifier:"zh_CN"); f.dateFormat="yyyy 年 M 月 d 日   EEEE"; return f }()
 }
 struct Library: Codable {
