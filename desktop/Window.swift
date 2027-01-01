@@ -249,6 +249,7 @@ struct ReaderHeader:View {
 struct ReaderView: View {
     @EnvironmentObject var model:Reader
     @Environment(\.readerGlass) private var glass
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     var scrollKey:String {
         model.section.id + (model.chosenDay ?? "") + (model.searching ? "find":"") + (model.onlyUnread ? "unread":"")
@@ -275,13 +276,11 @@ struct ReaderView: View {
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
             }.frame(width:geo.size.width,height:geo.size.height)
                 .background {
-                    if glass {
-                        Color.wash
-                        LinearGradient(colors:[Color.adapt(0xC5DEFF,0x223B63),Color.adapt(0xECEFFD,0x212341)],
+                    Color.canvas.padding(.leading,glass ? 0:sidebar)
+                    if glass && scheme == .light {
+                        LinearGradient(colors:[Color(hex:0xC5DEFF),Color(hex:0xECEFFD)],
                                        startPoint:.top,endPoint:.bottom)
                             .mask(LinearGradient(colors:[.white,.clear],startPoint:.leading,endPoint:UnitPoint(x:0.4,y:0.5)))
-                    } else {
-                        Color.wash.padding(.leading,sidebar)
                     }
                 }
                 .animation(reduced ? nil:.easeInOut(duration:0.2),value:model.collapsed)

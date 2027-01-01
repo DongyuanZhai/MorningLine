@@ -248,7 +248,7 @@ struct Preferences:View {
                     }
                 }
             }.panel()
-            Text("晨线   ·   版本 "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "3.1.2"))
+            Text("晨线   ·   版本 "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "3.1.3"))
                 .symbol(12,.medium).foregroundStyle(Color.note).frame(maxWidth:.infinity).padding(.vertical,7)
         }
     }
@@ -289,6 +289,6 @@ struct Information:View {
                 }
             }.padding(.horizontal,14).padding(.vertical,4).panel()
             Text("来源不可用时保留已抓取的内容。GitHub 数字为采集当日的新增星标，论文票数来自 Hugging Face。").foregroundStyle(Color.note).lineSpacing(4)
-        }.symbol(13).foregroundStyle(Color.ink).padding(27).frame(width:550).background(Color.wash)
+        }.symbol(13).foregroundStyle(Color.ink).padding(27).frame(width:550).background(Color.canvas)
     }
 }

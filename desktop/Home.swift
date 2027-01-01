@@ -89,12 +89,14 @@ struct Hero:View {
 
 struct Headline:View {
     @EnvironmentObject var model:Reader
+    @Environment(\.colorScheme) private var scheme
     @ViewState private var over=false
     @Environment(\.accessibilityReduceMotion) var reduced
     let item:Article
     let width:CGFloat
     var body:some View {
         let tint=item.section.tint
+        let highlight = over ? 0.12 : (scheme == .light ? 0.055 : 0)
         Button{model.previewArticle(item)} label:{
             VStack(alignment:.leading,spacing:8) {
                 HStack(spacing:6) {
@@ -109,7 +111,7 @@ struct Headline:View {
             }.multilineTextAlignment(.leading)
                 .padding(.horizontal,width<280 ? 12:17)
                 .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
-                .background(LinearGradient(colors:[Color.tile,tint.opacity(over ? 0.12:0.055)],startPoint:.leading,endPoint:.trailing))
+                .background(LinearGradient(colors:[Color.tile,tint.opacity(highlight)],startPoint:.leading,endPoint:.trailing))
                 .clipShape(RoundedRectangle(cornerRadius:14,style:.continuous)).panel()
         }.buttonStyle(Press()).onHover{over=$0}
             .animation(reduced ? nil:.easeOut(duration:0.18),value:over)
