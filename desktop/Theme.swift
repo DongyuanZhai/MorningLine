@@ -200,8 +200,6 @@ struct NoItems:View {
 @MainActor enum Artwork {
     static let banner = resource("Dawn")
     static let sunset = resource("Dusk")
-    static let motifs: [SectionID:NSImage] = [.paper:resource("Paper"),.code:resource("Code"),
-                                             .tools:resource("Tools"),.news:resource("News")]
     static let brand = resource("Brand")
     private static func resource(_ name:String)->NSImage {
         if let resource=Bundle.main.url(forResource:name,withExtension:"png"),

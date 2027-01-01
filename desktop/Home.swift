@@ -95,26 +95,20 @@ struct Headline:View {
     let width:CGFloat
     var body:some View {
         let tint=item.section.tint
-        let artwork:CGFloat = width<280 ? 48:(model.compact ? 63:74)
         Button{model.previewArticle(item)} label:{
-            HStack(spacing:6) {
-                VStack(alignment:.leading,spacing:8){
-                    HStack(spacing:6) {
-                        Image(systemName:item.section.icon).symbol(11.5,.semibold)
-                        Text(item.section.title).symbol(11.5,.semibold).fixedSize()
-                        Text("·").foregroundStyle(Color.note)
-                        Text(item.sourceTitle).symbol(11.5,.regular).foregroundStyle(Color.note).lineLimit(1)
-                    }.foregroundStyle(tint)
-                    Text(verbatim:item.displayTitle).symbol(width<280 ? 14:15.5,.medium)
-                        .lineLimit(2).lineSpacing(2).foregroundStyle(over ? tint:Color.ink)
-                        .fixedSize(horizontal:false,vertical:true)
-                }.multilineTextAlignment(.leading).frame(maxWidth:.infinity,alignment:.leading)
-                if let image=Artwork.motifs[item.section] {
-                    Image(nsImage:image).resizable().scaledToFit().frame(width:artwork)
-                        .scaleEffect(over && !reduced ? 1.07:1).accessibilityHidden(true)
-                }
-            }.padding(.leading,width<280 ? 12:17).padding(.trailing,10)
-                .frame(maxWidth:.infinity,maxHeight:.infinity)
+            VStack(alignment:.leading,spacing:8) {
+                HStack(spacing:6) {
+                    Image(systemName:item.section.icon).symbol(11.5,.semibold)
+                    Text(item.section.title).symbol(11.5,.semibold).fixedSize()
+                    Text("·").foregroundStyle(Color.note)
+                    Text(item.sourceTitle).symbol(11.5,.regular).foregroundStyle(Color.note).lineLimit(1)
+                }.foregroundStyle(tint)
+                Text(verbatim:item.displayTitle).symbol(width<280 ? 14:15.5,.medium)
+                    .lineLimit(2).lineSpacing(2).foregroundStyle(over ? tint:Color.ink)
+                    .fixedSize(horizontal:false,vertical:true)
+            }.multilineTextAlignment(.leading)
+                .padding(.horizontal,width<280 ? 12:17)
+                .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
                 .background(LinearGradient(colors:[Color.tile,tint.opacity(over ? 0.12:0.055)],startPoint:.leading,endPoint:.trailing))
                 .clipShape(RoundedRectangle(cornerRadius:14,style:.continuous)).panel()
         }.buttonStyle(Press()).onHover{over=$0}

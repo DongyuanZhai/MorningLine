@@ -197,63 +197,6 @@ struct Pen {
         let mist=night ? 0x19233D:0xE9F2FF
         fade([rgb(mist),rgb(mist,0.98),rgb(mist,0.86),rgb(mist,0.48),rgb(mist,0)],.init(x:160,y:0),.init(x:501,y:0))
     }
-
-    // Tiny illustrations for the two supporting headlines.
-    func vignette(_ kind:String) {
-        let purple = kind=="Paper"
-        let green = kind=="Code"
-        let orange = kind=="Tools"
-        let base = purple ? 0x6B50D9:green ? 0x129B84:orange ? 0xE47036:0x326FDB
-        let tint = purple ? 0xCBC1FF:green ? 0x95E9DB:orange ? 0xFFD49A:0xAACFFF
-        let deep = purple ? 0x473695:green ? 0x096559:orange ? 0xBA4532:0x244C9D
-        wash(50,46,46,tint,0.32)
-        if purple || green {
-            for i in 0..<3 {
-                let y=CGFloat(58-i*14)
-                let k:CGFloat=purple ? 39:37
-                let h:CGFloat=purple ? 16:20
-                c.saveGState()
-                if purple { c.translateBy(x:50,y:y);c.rotate(by:-0.18);c.translateBy(x:-50,y:-y) }
-                trail([(50-k,y),(50-k,y+6),(50,y+h+6),(50+k,y+6),(50+k,y)],ink:rgb(deep))
-                trail([(50-k,y),(50-k,y+6),(50,y+h+6),(50,y+h)],ink:rgb(base))
-                c.saveGState()
-                trail([(50-k,y),(50,y-h),(50+k,y),(50,y+h)],ink:rgb(tint))
-                c.addLines(between:[.init(x:50-k,y:y),.init(x:50,y:y-h),.init(x:50+k,y:y),.init(x:50,y:y+h)])
-                c.clip()
-                fade([rgb(i==2 ? 0xF8F9FF:tint),rgb(i==2 ? tint:base)],.init(x:22,y:y-12),.init(x:77,y:y+19))
-                c.restoreGState()
-                if i==2 {
-                    if purple {
-                        for j in 0..<4 {
-                            let x=CGFloat(43-j*5)
-                            trail([(x,y-8+CGFloat(j*2)),(x+22,y+1+CGFloat(j*2))],ink:rgb(base,0.83),width:1.8)
-                        }
-                    } else {
-                        trail([(44,y-4),(34,y),(44,y+4)],ink:rgb(deep),width:2.6)
-                        trail([(56,y-4),(66,y),(56,y+4)],ink:rgb(deep),width:2.6)
-                        trail([(53,y-7),(47,y+7)],ink:rgb(deep),width:2.6)
-                    }
-                }
-                c.restoreGState()
-            }
-        } else {
-            c.saveGState()
-            c.translateBy(x:50,y:47)
-            c.rotate(by:-0.58)
-            for n in 0..<(orange ? 6:1) {
-                c.rotate(by:orange ? .pi/6:0)
-                c.setStrokeColor(rgb(base,0.8));c.setLineWidth(2)
-                c.strokeEllipse(in:.init(x:-45,y:-17,width:90,height:34))
-                if n==0 { ball(42,-6,4,rgb(base)) }
-            }
-            c.addEllipse(in:CGRect(x:-25,y:-25,width:50,height:50));c.clip()
-            fade([rgb(tint),rgb(base),rgb(deep)],.init(x:0,y:-25),.init(x:0,y:27))
-            wash(0,-18,25,0xFFFFFF,0.7)
-            c.setStrokeColor(rgb(tint,0.92));c.setLineWidth(3)
-            c.strokeEllipse(in:.init(x:-45,y:-17,width:90,height:34))
-            c.restoreGState()
-        }
-    }
 }
 @main enum Art {
     static func main() throws {
@@ -268,9 +211,6 @@ struct Pen {
         }
         for name in ["Dawn","Dusk"] {
             try raster(dir.appendingPathComponent(name+".png"),width:2160,height:720,units:720){ Pen(c:$0).banner(night:name=="Dusk") }
-        }
-        for name in ["Code","Paper","News","Tools"] {
-            try raster(dir.appendingPathComponent(name+".png"),width:300,height:276,units:100){ Pen(c:$0).vignette(name) }
         }
     }
 }

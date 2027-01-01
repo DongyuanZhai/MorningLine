@@ -10,7 +10,7 @@ if [[ ! -f .cache/drawing/Morning.icns || ! -f .cache/drawing/Dusk.png || ! -f .
   .cache/art .cache/drawing
   /usr/bin/iconutil -c icns .cache/drawing/Morning.iconset -o .cache/drawing/Morning.icns
 fi
-cp .cache/drawing/{Morning.icns,Dawn.png,Dusk.png,Code.png,Paper.png,Tools.png,News.png} "$res/"
+cp .cache/drawing/{Morning.icns,Dawn.png,Dusk.png} "$res/"
 cp .cache/drawing/Morning.iconset/icon_128x128.png "$res/Brand.png"
 cp desktop/Info.plist "$app/Contents/Info.plist"
 "${compile[@]}" desktop/{Library,Discovery,Notices,Reader,Theme,Home,EditorialViews,Trends,ReadingPane,Pages,Window,Main}.swift -o "$app/Contents/MacOS/Morning"

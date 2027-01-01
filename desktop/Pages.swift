@@ -248,7 +248,7 @@ struct Preferences:View {
                     }
                 }
             }.panel()
-            Text("晨线   ·   版本 "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "3.1.1"))
+            Text("晨线   ·   版本 "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "3.1.2"))
                 .symbol(12,.medium).foregroundStyle(Color.note).frame(maxWidth:.infinity).padding(.vertical,7)
         }
     }
