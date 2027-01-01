@@ -1,0 +1,41 @@
+# Build output and editor state
+.cache/
+__pycache__/
+*.py[cod]
+.DS_Store
+.idea/
+.vscode/
+*.xcuserstate
+xcuserdata/
+DerivedData/
+*.app/
+*.dSYM/
+*.dmg
+*.pkg
+*.zip
+.venv/
+
+# Local editions, reading habits, usage receipts and logs
+data/
+history.json
+reading.json
+analysis-*.json
+call-*.json
+*.log
+*.sqlite*
+*.db
+晨线*.html
+
+# Credentials and private configuration
+.env
+.env.*
+.envrc
+.netrc
+*.key
+*.pem
+*.p12
+*.mobileprovision
+*.keychain*
+credentials*.json
+secrets/
+secrets.*

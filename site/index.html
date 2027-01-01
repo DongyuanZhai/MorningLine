@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>晨线 · AI 情报站</title>
+<style>@STYLE@</style>
+</head>
+<body>
+<header><div class="wrap top">
+<div class="brand"><svg viewBox="0 0 46 42" width="42" height="40" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3.3"><path d="M3 27h40M8 33h30M16 39h14M23 3v6M5 10l5 5M41 10l-5 5"/></g><path d="M10 23a13 13 0 0 1 26 0" fill="#ff834d"/></svg><b>晨线</b><span>AI 情报站</span></div>
+<nav><button data-page="day">今日简报</button><button data-page="archive">往期</button><button data-page="saved">我的收藏 <i id="nSaved"></i></button></nav>
+<div class="spacer"></div>
+<label id="search"><span data-icon="search"></span><input id="query" type="search" autocomplete="off" aria-label="搜索情报" placeholder="搜索情报"><kbd>/</kbd></label>
+<button class="round" aria-label="来源与更新" title="来源与更新" id="about" data-icon="info"></button>
+</div></header>
+<main class="wrap">
+<section class="dateline"><div class="day"><span id="date"></span><span class="weekday" id="weekday"></span></div><button id="stamp" title="点此查看更新详情"></button></section>
+<div id="archive" hidden></div>
+<section class="layout" id="page">
+<div class="primary">
+<div id="hero">
+<div id="illustration">@ART@</div><div id="heroCopy"></div>
+</div>
+<div id="feed">
+<div class="sectionhead"><h2 id="heading">情报流</h2><button id="unread" aria-pressed="false">只看未读</button></div>
+<div id="filters"></div><div id="list"></div>
+</div></div>
+<aside><div class="side" id="trends"></div><div class="side" id="research"></div><div class="side" id="topics"></div></aside>
+</section>
+<footer><span>晨线　/　个人 AI 情报站</span><button id="details">信息来源与更新机制 ↗</button></footer>
+</main>
+<dialog id="modal"><div class="closebar"><span id="caption"></span><button class="round" id="close" data-icon="x" aria-label="关闭"></button></div><div id="drawer"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="application/json" id="issues">@ISSUES@</script>
+<script>@APP@</script>
+</body>
+</html>
