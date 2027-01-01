@@ -268,7 +268,7 @@ struct Preferences:View {
                     }
                 }
             }.panel()
-            Text(model.ui("晨线   ·   版本 ","MorningLine   ·   Version ")+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "3.2.0"))
+            Text(model.ui("晨线   ·   版本 ","MorningLine   ·   Version ")+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "3.2.1"))
                 .symbol(12,.medium).foregroundStyle(Color.note).frame(maxWidth:.infinity).padding(.vertical,7)
         }
     }

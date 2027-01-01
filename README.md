@@ -15,7 +15,7 @@ MorningLine puts seven public sources in one native Mac reader. Start with a sho
 
 **Switch languages.** Click **EN** or **中文** in the toolbar or press ⌥⌘L. The reader starts in Simplified Chinese and remembers your choice on this Mac. In an article, **Bilingual** shows the original excerpt alongside the Chinese brief when available. The brief summarizes the source and may omit details. Switching languages makes no OpenAI requests.
 
-**On-device translation.** On macOS 26 or later, builds using Swift 6.2 and the corresponding SDK offer **Settings → On-device translation** for missing text. It is off by default. macOS may ask to download language packs when you enable it. Translations stay in memory. If translation is unavailable, the reader keeps the original text. The standalone key and scheduling helpers and the HTML brief remain in Chinese.
+**On-device translation.** On macOS 26 or later, builds using Swift 6.2 and the corresponding SDK offer **Settings → On-device translation** for missing text. It is off by default. macOS may ask to download language packs when you enable it. MorningLine checks the system translation against the source sentence to correct common AI terms such as model weights, agents, and inference latency. This local check leaves source text and existing briefs untouched. Translations stay in memory. If translation is unavailable, the reader keeps the original text. The standalone key and scheduling helpers and the HTML brief remain in Chinese.
 
 ![Original text with a Chinese brief](docs/images/bilingual.png)
 

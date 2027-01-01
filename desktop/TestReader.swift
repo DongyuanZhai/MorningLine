@@ -17,6 +17,7 @@ import AppKit
         try JSONEncoder().encode(lib).write(to:loc.history)
         let reader=Reader(files:loc)
         try checkLanguages(loc,article:a,edition:current)
+        checkTerminology()
         precondition(reader.articles.map(\.id)==[a.id,b.id])
         precondition(reader.issue?.front == a)
         precondition(reader.issue?.selected==[a])
@@ -131,6 +132,59 @@ import AppKit
         precondition(BriefNotice.make(issue:current,now:morning.addingTimeInterval(-1),last:nil)==nil)
         precondition(BriefNotice.make(issue:past,now:morning,last:nil)==nil)
         print("PASS: session-independent pause and resume, notification day, time, headline and deduplication")
+    }
+
+    static func checkTerminology() {
+        // Fixtures are pairs of source and device output. No language packs or network needed.
+        func check(_ lang:ReaderLanguage, _ source:String, _ system:String, _ expected:String?=nil) {
+            let result=AITerminology.refine(system,from:source,to:lang)
+            precondition(result == (expected ?? system), "Unexpected terminology for \(source) → \(result)")
+            precondition(AITerminology.refine(result,from:source,to:lang)==result, "Not idempotent: \(source)")
+        }
+        check(.zh,"The new model uses 30% less memory and can run offline.",
+              "新型号的内存减少了30%，并且可以离线运行。","新模型的内存占用减少了30%，并且可以离线运行。")
+        check(.zh,"Model weights for Model-X v2.0","Model-X v2.0 的模型砝码","Model-X v2.0 的模型权重")
+        check(.zh,"The transformer uses self-attention and a mixture of experts (MoE).",
+              "变压器使用自我关注和专家（MoE）的混合。","Transformer使用自注意力和混合专家（MoE）。")
+        check(.zh,"Prompt engineering and in-context learning for LLMs",
+              "为法学硕士提供及时的工程和语境内学习","为大语言模型提供提示词工程和上下文学习")
+        check(.zh,"The coding agent uses a system prompt.","编码代理使用系统提示。","编程智能体使用系统提示词。")
+        check(.zh,"The API token is private. The context window supports 128K tokens.",
+              "API令牌是私密的。 上下文窗口支持128K令牌。","API令牌是私密的。 上下文窗口支持128K词元。")
+        check(.zh,"The model was trained on 7B tokens.","该模型在70亿个代币上训练。","该模型在70亿个词元上训练。")
+        check(.zh,"Low-rank adaptation (LoRA) for open-weight LLMs","开放重量LLM的低等级适应性（LoRA）","开放权重LLM的低秩适配（LoRA）")
+        check(.zh,"A camera model uses 30% less memory.","相机型号的内存减少了30%。")
+        check(.zh,"The model number is AI-42.","型号是AI-42。")
+        check(.zh,"An agent inspected the power transformer model.","代理人检查了电力变压器的型号。")
+        check(.zh,"The law student with an LLM studies AI.","这名拥有法学硕士学位的学生研究人工智能。")
+        check(.zh,"AI agents must not reveal access tokens.","AI 智能体不得泄露访问令牌。")
+        check(.zh,"The model generates crypto tokens.","该模型生成加密代币。")
+        check(.zh,"AI agents. Store the credentials.","代理保存凭据。")
+        check(.zh,"Model weights in `example.bin`","模型重量在 `example.bin` 中")
+        check(.zh,"AI agents at https://example.org/test","AI代理位于 https://example.org/test")
+        check(.en,"团队开放了模型权重。","The team opened the model weight.","The team released the model weights.")
+        check(.en,"发布基座模型，并已开放权重。","Released the base model and has opened the weight.",
+              "Released the foundation model and made the model weights available.")
+        check(.en,"开源 AI 基座模型","Open source AI base model","Open source AI foundation model")
+        check(.en,"推理模型的推理延迟降低了 35%。","The reasoning model reduced reasoning delay by 35%.",
+              "The reasoning model reduced inference latency by 35%.")
+        check(.en,"这款编程智能体支持工具调用和检索增强生成。",
+              "This programming intelligence supports tool call and retrieval enhancement generation.",
+              "This coding agent supports tool calling and retrieval-augmented generation.")
+        check(.en,"新一代多智能体系统采用强化学习和监督微调。",
+              "The new multi-intelligent system uses intensive learning and supervision fine-tuning.",
+              "The new multi-agent system uses reinforcement learning and supervised fine-tuning.")
+        check(.en,"通过量化降低模型推理延迟和显存占用。",
+              "Reduce the delay of model reasoning and memory occupancy by quantifying.",
+              "Reduce the model inference latency and GPU memory usage through quantization.")
+        check(.en,"首先。智能体使用分词器。","First. Intelligent bodies use word dividers.","First. Agents use tokenizers.")
+        check(.en,"推理小说的逻辑推理能力","Logical reasoning ability in detective novels")
+        check(.en,"数学推理速度","Mathematical reasoning speed")
+        check(.en,"该团队称量了模型的重量。","The team checked the model weight.")
+        check(.en,"仅调整了一个模型权重。","Only one model weight was adjusted.")
+        check(.en,"模型权重","Model weights")
+        check(.en,"","")
+        print("PASS: local AI terminology, context, punctuation, numbers, exclusions and idempotence")
     }
 
     @MainActor static func checkLanguages(_ parent:Locations,article:Article,edition:Edition) throws {

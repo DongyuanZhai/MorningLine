@@ -13,6 +13,6 @@ fi
 cp .cache/drawing/{Morning.icns,Dawn.png,Dusk.png} "$res/"
 cp .cache/drawing/Morning.iconset/icon_128x128.png "$res/Brand.png"
 cp desktop/Info.plist "$app/Contents/Info.plist"
-"${compile[@]}" desktop/{Language,Library,Discovery,Notices,Reader,LocalTranslation,Theme,Home,EditorialViews,Trends,ReadingPane,Pages,Window,Main}.swift -o "$app/Contents/MacOS/Morning"
+"${compile[@]}" desktop/{Language,AITerminology,Library,Discovery,Notices,Reader,LocalTranslation,Theme,Home,EditorialViews,Trends,ReadingPane,Pages,Window,Main}.swift -o "$app/Contents/MacOS/Morning"
 /usr/bin/codesign --force --sign - "$app"
 /usr/bin/codesign --verify --strict "$app"

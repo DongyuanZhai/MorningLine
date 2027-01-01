@@ -10,8 +10,8 @@ struct TranslationPreference:View {
     @ViewState private var request:TranslationSession.Configuration?
 
     var body:some View {
-        let detail=model.ui("仅补译缺少的内容。首次使用时，macOS 可能会提示下载中英文语言包。不会调用 OpenAI。",
-                            "Translate missing text on this Mac. macOS may ask to download language packs. No OpenAI requests.")
+        let detail=model.ui("在本机补译并校正常见 AI 术语。首次使用可能需下载语言包，不调用 OpenAI。",
+                            "Translate missing text and check AI terms locally. Language packs may be required. No OpenAI requests.")
         let error=model.ui("本机翻译暂不可用，仍可阅读已有内容。可重新开启以检查语言包。",
                            "Local translation is unavailable. Turn it on again to check language packs.")
         PrefRow(icon:"character.bubble",label:model.ui("本机翻译","On-device translation"),
@@ -70,7 +70,8 @@ private struct LocalTranslation:ViewModifier {
                         var cache=model.translations
                         if cache.count>1200 {cache.removeAll(keepingCapacity:true)}
                         for response in result where !response.targetText.isEmpty {
-                            cache[response.sourceText]=response.targetText
+                            cache[response.sourceText] = AITerminology.refine(
+                                response.targetText, from:response.sourceText, to:language)
                         }
                         model.translations=cache
                     }
